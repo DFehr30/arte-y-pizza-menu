@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
-  Pizza,
-  ShoppingBag,
+  Search,
   Plus,
   Minus,
   CheckCircle2,
@@ -16,7 +15,6 @@ import {
   Users,
   Building2,
   PartyPopper,
-  ArrowRight,
   AlertCircle,
   RefreshCw,
   Wifi,
@@ -25,71 +23,154 @@ import {
   Phone,
   User,
   FileText,
+  Star,
+  ChevronLeft,
+  ShoppingBag,
   Sparkles,
+  Tag,
 } from 'lucide-react';
 
-const WHATSAPP_TIENDA = '50499887766';
+const WHATSAPP_TIENDA = '50495800389';
+const TELEFONO_VISIBLE = '+504 9580-0389';
 const LS_ORDERS_KEY = 'arte_y_pizza_pedidos_online_v2';
 const LS_MY_IDS_KEY = 'arte_y_pizza_mis_pedidos_ids';
+const LS_CATALOGO_KEY = 'arte_y_pizza_catalogo_v2';
 const LS_FB_KEY = 'arte_y_pizza_firebase_url';
 const CHANNEL_NAME = 'arte_y_pizza_sync_v2';
 
-const MENU_PIZZAS = [
+const DEFAULT_CATALOGO = [
   {
-    id: 'margarita',
-    nombre: 'Margarita Artesanal',
-    descripcion: 'Masa fermentada 48 h, salsa de tomate natural, mozzarella fresca y albahaca.',
-    etiqueta: 'Clásica',
-    precios: { '8"': 145, '10"': 210, '12"': 285 },
+    id: 'combo_duo',
+    nombre: '2 Pizzas Personales (8")',
+    descripcion: 'Dos pizzas artesanales de 8" recién horneadas con masa fermentada 48 h. Ideales para compartir.',
+    categoria: 'Promos',
+    imagen: 'https://images.unsplash.com/photo-1604382354936-07c5d9983bd3?auto=format&fit=crop&w=640&q=80',
+    rating: 4.9,
+    resenas: 142,
+    masVendido: true,
+    descuentoPct: 25,
+    disponible: true,
+    esCombo: true,
+    precios: { Único: 310 },
+    especialidades: [
+      'Pepperoni y Margarita',
+      'Doble Pepperoni',
+      'Jamón y Pollo con Hongos',
+      'Especial Saludable y Margarita',
+    ],
+  },
+  {
+    id: 'combo_familiar',
+    nombre: 'Combo Familiar Arte y Pizza',
+    descripcion: '1 Pizza Familiar (12") + 1 Pizza Personal (8") + bebida familiar de 2 litros.',
+    categoria: 'Combos',
+    imagen: 'https://images.unsplash.com/photo-1590947132387-155cc02f3212?auto=format&fit=crop&w=640&q=80',
+    rating: 4.8,
+    resenas: 96,
+    masVendido: true,
+    descuentoPct: 20,
+    disponible: true,
+    esCombo: true,
+    precios: { Único: 450 },
+    especialidades: [
+      'Suprema (12") + Margarita (8")',
+      'Pepperoni (12") + Cuatro Quesos (8")',
+      'Pollo y Hongos (12") + Pepperoni (8")',
+    ],
   },
   {
     id: 'pepperoni',
     nombre: 'Pepperoni de la Casa',
-    descripcion: 'Generosa capa de pepperoni dorado sobre mozzarella fundida y borde crujiente.',
-    etiqueta: 'Más pedida',
+    descripcion: 'Generosa capa de pepperoni dorado sobre mozzarella fundida, salsa natural y borde crujiente.',
+    categoria: 'Pizzas clásicas',
+    imagen: 'https://images.unsplash.com/photo-1628840042765-356cda07504e?auto=format&fit=crop&w=640&q=80',
+    rating: 4.9,
+    resenas: 215,
+    masVendido: true,
+    descuentoPct: 0,
+    disponible: true,
+    esCombo: false,
     precios: { '8"': 165, '10"': 235, '12"': 315 },
+  },
+  {
+    id: 'margarita',
+    nombre: 'Margarita Artesanal',
+    descripcion: 'Masa fermentada 48 horas, salsa de tomate natural, mozzarella fresca y hojas de albahaca.',
+    categoria: 'Pizzas clásicas',
+    imagen: 'https://images.unsplash.com/photo-1574071318508-1cdbab80d002?auto=format&fit=crop&w=640&q=80',
+    rating: 4.7,
+    resenas: 88,
+    masVendido: false,
+    descuentoPct: 15,
+    disponible: true,
+    esCombo: false,
+    precios: { '8"': 145, '10"': 210, '12"': 285 },
   },
   {
     id: 'suprema',
     nombre: 'Suprema Arte y Pizza',
-    descripcion: 'Pepperoni, jamón, carne sazonada, chile dulce, cebolla y hongos frescos.',
-    etiqueta: 'Favorita',
+    descripcion: 'Pepperoni, jamón, carne sazonada, chile dulce, cebolla y hongos frescos sobre mozzarella.',
+    categoria: 'Especiales',
+    imagen: 'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&fit=crop&w=640&q=80',
+    rating: 4.8,
+    resenas: 134,
+    masVendido: true,
+    descuentoPct: 0,
+    disponible: true,
+    esCombo: false,
     precios: { '8"': 185, '10"': 265, '12"': 350 },
   },
   {
     id: 'pollo_hongos',
     nombre: 'Pollo y Hongos',
-    descripcion: 'Pechuga de pollo horneada, hongos laminados, queso mozzarella y toque de orégano.',
-    etiqueta: 'Especial',
+    descripcion: 'Pechuga de pollo horneada, hongos laminados, queso mozzarella y un toque de orégano.',
+    categoria: 'Especiales',
+    imagen: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=640&q=80',
+    rating: 4.7,
+    resenas: 64,
+    masVendido: false,
+    descuentoPct: 10,
+    disponible: true,
+    esCombo: false,
     precios: { '8"': 175, '10"': 250, '12"': 330 },
   },
   {
     id: 'cuatro_quesos',
     nombre: 'Cuatro Quesos',
     descripcion: 'Mezcla cremosa de mozzarella, parmesano, provolone y queso cheddar suave.',
-    etiqueta: 'Quesos',
+    categoria: 'Especiales',
+    imagen: 'https://images.unsplash.com/photo-1573821663912-569905455b1c?auto=format&fit=crop&w=640&q=80',
+    rating: 4.6,
+    resenas: 53,
+    masVendido: false,
+    descuentoPct: 0,
+    disponible: true,
+    esCombo: false,
     precios: { '8"': 170, '10"': 245, '12"': 325 },
   },
   {
     id: 'saludable',
     nombre: 'Especial Saludable',
     descripcion: 'Receta ligera baja en grasa y sal con vegetales frescos y mozzarella seleccionada.',
-    etiqueta: 'Ligera',
+    categoria: 'Pizzas clásicas',
+    imagen: 'https://images.unsplash.com/photo-1593560708920-61dd98c46a4e?auto=format&fit=crop&w=640&q=80',
+    rating: 4.8,
+    resenas: 71,
+    masVendido: false,
+    descuentoPct: 0,
+    disponible: true,
+    esCombo: false,
     precios: { '8"': 155, '10"': 220, '12"': 295 },
   },
 ];
 
-const TAMANOS = [
-  { key: '8"', label: '8" Personal' },
-  { key: '10"', label: '10" Mediana' },
-  { key: '12"', label: '12" Familiar' },
-];
+const CATEGORIAS = ['Todas', 'Promos', 'Combos', 'Pizzas clásicas', 'Especiales'];
 
 const TIPOS_GRANDE = [
   {
     id: 'Escuela',
     titulo: 'Escuelas y colegios',
-    desc: 'Raciones saludables empacadas por pieza para recreos y actividades escolares.',
+    desc: 'Raciones saludables empacadas individualmente pieza por pieza para recreos y actividades.',
     precioUnidad: 145,
     unidad: 'porciones/cajas',
     icon: Users,
@@ -97,7 +178,7 @@ const TIPOS_GRANDE = [
   {
     id: 'Evento en vivo',
     titulo: 'Eventos en vivo',
-    desc: 'Preparamos pizzas recién horneadas frente a tus invitados en bodas y cumpleaños.',
+    desc: 'Preparamos pizzas recién horneadas frente a tus invitados en bodas y celebraciones.',
     precioUnidad: 240,
     unidad: 'pizzas estimadas',
     icon: PartyPopper,
@@ -126,10 +207,30 @@ function cleanDbUrl(url) {
 }
 
 function formatL(num) {
+  const n = Number(num || 0);
+  const hasDecimals = Math.abs(n - Math.round(n)) > 0.001;
+  return `L ${n.toLocaleString('es-HN', {
+    minimumFractionDigits: hasDecimals ? 2 : 0,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+function formatL2(num) {
   return `L ${Number(num || 0).toLocaleString('es-HN', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
+}
+
+function precioConDescuento(precioBase, descuentoPct) {
+  const pct = Math.min(80, Math.max(0, Number(descuentoPct) || 0));
+  if (!pct) return Number(precioBase || 0);
+  return Math.round(Number(precioBase || 0) * (1 - pct / 100));
+}
+
+function precioBaseMinimo(item) {
+  const vals = Object.values(item.precios || {}).map(Number).filter((v) => v > 0);
+  return vals.length ? Math.min(...vals) : 0;
 }
 
 function getStepIndex(estado) {
@@ -148,21 +249,59 @@ function getStepIndex(estado) {
   }
 }
 
+function ProductImage({ src, alt, className = '' }) {
+  const [failed, setFailed] = useState(false);
+  if (failed || !src) {
+    return (
+      <div
+        className={`bg-gradient-to-br from-amber-50 to-orange-100 flex items-center justify-center p-3 ${className}`}
+      >
+        <img
+          src="/logo-arte-y-pizza.jpg"
+          alt="Arte y Pizza"
+          className="w-14 h-14 object-contain rounded-full bg-white p-1 shadow-xs"
+        />
+      </div>
+    );
+  }
+  return (
+    <img
+      src={src}
+      alt={alt}
+      onError={() => setFailed(true)}
+      className={`object-cover ${className}`}
+    />
+  );
+}
+
 export default function App() {
-  const [activeTab, setActiveTab] = useState('ahora'); // 'ahora' | 'grandes' | 'mis_pedidos'
-  const [selectedSizes, setSelectedSizes] = useState(() => {
-    const init = {};
-    MENU_PIZZAS.forEach((p) => {
-      init[p.id] = '10"';
-    });
-    return init;
+  // Views: 'menu' | 'grandes' | 'mis_pedidos'
+  const [view, setView] = useState('menu');
+  const [catalogo, setCatalogo] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(LS_CATALOGO_KEY) || 'null');
+      if (Array.isArray(saved) && saved.length > 0) return saved;
+    } catch {}
+    return DEFAULT_CATALOGO;
   });
 
-  // Cart: { "pepperoni__10\"": { pizzaId, nombre, tamano, precio, cantidad } }
-  const [cart, setCart] = useState({});
+  // Search & PedidosYa-style filters
+  const [showSearch, setShowSearch] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [quickFilter, setQuickFilter] = useState('todos'); // 'todos' | 'descuentos' | 'mas_vendidos' | 'precio_bajo'
+  const [activeCategory, setActiveCategory] = useState('Todas');
+
+  // Product detail modal (like PedidosYa item view)
+  const [detailItem, setDetailItem] = useState(null);
+  const [detailOption, setDetailOption] = useState('');
+  const [detailQty, setDetailQty] = useState(1);
+  const [detailNota, setDetailNota] = useState('');
+
+  // Cart: array of { key, itemId, nombre, tamano, precio, precioOriginal, cantidad, nota, imagen }
+  const [cart, setCart] = useState([]);
   const [showCheckout, setShowCheckout] = useState(false);
 
-  // Checkout form (Pedir ahora)
+  // Checkout form
   const [cliente, setCliente] = useState('');
   const [telefono, setTelefono] = useState('');
   const [direccion, setDireccion] = useState('');
@@ -173,7 +312,7 @@ export default function App() {
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // Large order form (Pedidos grandes)
+  // Large order form
   const [tipoGrande, setTipoGrande] = useState('Escuela');
   const [grandeNombre, setGrandeNombre] = useState('');
   const [grandeContacto, setGrandeContacto] = useState('');
@@ -185,7 +324,7 @@ export default function App() {
   const [grandeNotas, setGrandeNotas] = useState('');
   const [grandeError, setGrandeError] = useState('');
 
-  // Orders & Firebase sync
+  // Firebase sync
   const [fbUrl, setFbUrl] = useState(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -221,16 +360,20 @@ export default function App() {
 
   const showToast = useCallback((msg, type = 'success') => {
     setToast({ msg, type });
-    setTimeout(() => setToast(null), 3800);
+    setTimeout(() => setToast(null), 3500);
   }, []);
 
-  // Poll Firebase or read localStorage
-  const fetchOrders = useCallback(async () => {
+  // Poll Firebase for both orders & live menu/promos catalog
+  const syncFromSource = useCallback(async () => {
     if (fbUrl) {
       try {
-        const res = await fetch(`${fbUrl}/pedidos_online.json`);
-        if (res.ok) {
-          const data = await res.json();
+        const [resOrders, resCat] = await Promise.all([
+          fetch(`${fbUrl}/pedidos_online.json`),
+          fetch(`${fbUrl}/catalogo_menu_v2.json`),
+        ]);
+
+        if (resOrders.ok) {
+          const data = await resOrders.json();
           const list = data ? Object.values(data).filter(Boolean) : [];
           list.sort((a, b) => (b.creadoEn || 0) - (a.creadoEn || 0));
           setAllOnlineOrders(list);
@@ -238,32 +381,44 @@ export default function App() {
             localStorage.setItem(LS_ORDERS_KEY, JSON.stringify(list));
           } catch {}
           setSyncOk(true);
-          return;
+        } else {
+          setSyncOk(false);
         }
-        setSyncOk(false);
+
+        if (resCat.ok) {
+          const remoteCat = await resCat.json();
+          if (Array.isArray(remoteCat) && remoteCat.length > 0) {
+            setCatalogo(remoteCat);
+            try {
+              localStorage.setItem(LS_CATALOGO_KEY, JSON.stringify(remoteCat));
+            } catch {}
+          }
+        }
       } catch {
         setSyncOk(false);
       }
     } else {
       try {
-        const local = JSON.parse(localStorage.getItem(LS_ORDERS_KEY) || '[]');
-        setAllOnlineOrders(local);
+        const localOrders = JSON.parse(localStorage.getItem(LS_ORDERS_KEY) || '[]');
+        if (Array.isArray(localOrders)) setAllOnlineOrders(localOrders);
+        const localCat = JSON.parse(localStorage.getItem(LS_CATALOGO_KEY) || 'null');
+        if (Array.isArray(localCat) && localCat.length > 0) setCatalogo(localCat);
       } catch {}
     }
   }, [fbUrl]);
 
   useEffect(() => {
-    fetchOrders();
-    const interval = setInterval(fetchOrders, 2500);
+    syncFromSource();
+    const interval = setInterval(syncFromSource, 2500);
 
     let bc = null;
     try {
       bc = new BroadcastChannel(CHANNEL_NAME);
-      bc.onmessage = () => fetchOrders();
+      bc.onmessage = () => syncFromSource();
     } catch {}
 
     const onStorage = (e) => {
-      if (e.key === LS_ORDERS_KEY) fetchOrders();
+      if (e.key === LS_ORDERS_KEY || e.key === LS_CATALOGO_KEY) syncFromSource();
     };
     window.addEventListener('storage', onStorage);
 
@@ -272,58 +427,141 @@ export default function App() {
       if (bc) bc.close();
       window.removeEventListener('storage', onStorage);
     };
-  }, [fetchOrders]);
+  }, [syncFromSource]);
 
-  const myOrders = useMemo(() => {
-    return allOnlineOrders.filter((o) => myOrderIds.includes(o.id));
-  }, [allOnlineOrders, myOrderIds]);
+  const myOrders = useMemo(
+    () => allOnlineOrders.filter((o) => myOrderIds.includes(o.id)),
+    [allOnlineOrders, myOrderIds]
+  );
 
-  const activeMyOrdersCount = useMemo(() => {
-    return myOrders.filter((o) => !['entregado', 'cancelado'].includes(o.estado)).length;
-  }, [myOrders]);
+  const activeMyOrdersCount = useMemo(
+    () => myOrders.filter((o) => !['entregado', 'cancelado'].includes(o.estado)).length,
+    [myOrders]
+  );
 
-  // Cart calculations
-  const cartItems = useMemo(() => Object.values(cart).filter((i) => i.cantidad > 0), [cart]);
+  // Open detail modal (PedidosYa style)
+  const openProductDetail = (item) => {
+    if (item.disponible === false) {
+      showToast('Este producto está agotado temporalmente', 'warning');
+      return;
+    }
+    setDetailItem(item);
+    setDetailQty(1);
+    setDetailNota('');
+    if (item.esCombo) {
+      setDetailOption((item.especialidades && item.especialidades[0]) || 'Único');
+    } else {
+      setDetailOption('10"');
+    }
+  };
+
+  // Price of selected option in detail modal
+  const detailPricing = useMemo(() => {
+    if (!detailItem) return { original: 0, final: 0 };
+    const base = detailItem.esCombo
+      ? Number(detailItem.precios?.Único || precioBaseMinimo(detailItem))
+      : Number(detailItem.precios?.[detailOption] || precioBaseMinimo(detailItem));
+    return {
+      original: base,
+      final: precioConDescuento(base, detailItem.descuentoPct),
+    };
+  }, [detailItem, detailOption]);
+
+  const handleAddFromDetail = () => {
+    if (!detailItem) return;
+    const tamanoLabel = detailItem.esCombo ? detailOption : detailOption;
+    const key = `${detailItem.id}__${tamanoLabel}`;
+    setCart((prev) => {
+      const existing = prev.find((c) => c.key === key);
+      if (existing) {
+        return prev.map((c) =>
+          c.key === key
+            ? {
+                ...c,
+                cantidad: c.cantidad + detailQty,
+                nota: detailNota.trim() || c.nota,
+              }
+            : c
+        );
+      }
+      return [
+        ...prev,
+        {
+          key,
+          itemId: detailItem.id,
+          nombre: detailItem.nombre,
+          tamano: tamanoLabel,
+          precio: detailPricing.final,
+          precioOriginal: detailPricing.original,
+          cantidad: detailQty,
+          nota: detailNota.trim(),
+          imagen: detailItem.imagen,
+        },
+      ];
+    });
+    showToast(`Agregado: ${detailQty}x ${detailItem.nombre}`);
+    setDetailItem(null);
+  };
+
+  const updateCartQty = (key, delta) => {
+    setCart((prev) =>
+      prev
+        .map((c) => (c.key === key ? { ...c, cantidad: c.cantidad + delta } : c))
+        .filter((c) => c.cantidad > 0)
+    );
+  };
+
   const totalUnidades = useMemo(
-    () => cartItems.reduce((acc, i) => acc + i.cantidad, 0),
-    [cartItems]
+    () => cart.reduce((acc, i) => acc + i.cantidad, 0),
+    [cart]
   );
   const subtotal = useMemo(
-    () => cartItems.reduce((acc, i) => acc + i.precio * i.cantidad, 0),
-    [cartItems]
+    () => cart.reduce((acc, i) => acc + i.precio * i.cantidad, 0),
+    [cart]
   );
   const isv = useMemo(() => +(subtotal * 0.15).toFixed(2), [subtotal]);
   const total = useMemo(() => +(subtotal + isv).toFixed(2), [subtotal, isv]);
 
-  const updateCart = (pizza, tamano, delta) => {
-    const key = `${pizza.id}__${tamano}`;
-    setCart((prev) => {
-      const current = prev[key]?.cantidad || 0;
-      const nextQty = Math.max(0, current + delta);
-      if (nextQty === 0) {
-        const copy = { ...prev };
-        delete copy[key];
-        return copy;
-      }
-      return {
-        ...prev,
-        [key]: {
-          pizzaId: pizza.id,
-          nombre: pizza.nombre,
-          tamano,
-          precio: pizza.precios[tamano],
-          cantidad: nextQty,
-        },
-      };
-    });
-  };
+  // Filtered catalog lists
+  const descuentosList = useMemo(
+    () => catalogo.filter((i) => i.disponible !== false && Number(i.descuentoPct) > 0),
+    [catalogo]
+  );
 
-  const getQtyInCart = (pizzaId, tamano) => {
-    return cart[`${pizzaId}__${tamano}`]?.cantidad || 0;
-  };
+  const masVendidosList = useMemo(
+    () => catalogo.filter((i) => i.disponible !== false && i.masVendido),
+    [catalogo]
+  );
+
+  const filteredCatalogo = useMemo(() => {
+    let list = [...catalogo];
+    if (searchQuery.trim()) {
+      const q = searchQuery.trim().toLowerCase();
+      list = list.filter(
+        (i) =>
+          i.nombre.toLowerCase().includes(q) ||
+          (i.descripcion || '').toLowerCase().includes(q) ||
+          (i.categoria || '').toLowerCase().includes(q)
+      );
+    }
+    if (activeCategory !== 'Todas') {
+      list = list.filter((i) => i.categoria === activeCategory);
+    }
+    if (quickFilter === 'descuentos') {
+      list = list.filter((i) => Number(i.descuentoPct) > 0);
+    } else if (quickFilter === 'mas_vendidos') {
+      list = list.filter((i) => i.masVendido);
+    } else if (quickFilter === 'precio_bajo') {
+      list.sort(
+        (a, b) =>
+          precioConDescuento(precioBaseMinimo(a), a.descuentoPct) -
+          precioConDescuento(precioBaseMinimo(b), b.descuentoPct)
+      );
+    }
+    return list;
+  }, [catalogo, searchQuery, activeCategory, quickFilter]);
 
   const pushOrder = async (orderObj) => {
-    // Save locally first
     let currentLocal = [];
     try {
       currentLocal = JSON.parse(localStorage.getItem(LS_ORDERS_KEY) || '[]');
@@ -341,14 +579,12 @@ export default function App() {
 
     setAllOnlineOrders(updatedLocal);
 
-    // Notify local tabs
     try {
       const bc = new BroadcastChannel(CHANNEL_NAME);
       bc.postMessage({ type: 'nuevo_pedido', id: orderObj.id });
       bc.close();
     } catch {}
 
-    // Push to Firebase if configured
     if (fbUrl) {
       try {
         const res = await fetch(`${fbUrl}/pedidos_online/${orderObj.id}.json`, {
@@ -358,7 +594,7 @@ export default function App() {
         });
         if (!res.ok) {
           setSyncOk(false);
-          showToast('Pedido guardado localmente (revisa el enlace de Firebase)', 'warning');
+          showToast('Guardado localmente (revisa conexión Firebase)', 'warning');
           return;
         }
         setSyncOk(true);
@@ -371,11 +607,11 @@ export default function App() {
   const handleEnviarPedidoAhora = async (e) => {
     e.preventDefault();
     if (!cliente.trim() || !telefono.trim() || !direccion.trim()) {
-      setFormError('Por favor completa tu nombre, teléfono y dirección de entrega.');
+      setFormError('Completa tu nombre, teléfono y dirección de entrega.');
       return;
     }
-    if (cartItems.length === 0) {
-      setFormError('Agrega al menos una pizza a tu pedido.');
+    if (cart.length === 0) {
+      setFormError('Agrega al menos un producto a tu pedido.');
       return;
     }
     setFormError('');
@@ -383,6 +619,12 @@ export default function App() {
 
     const id = `WEB-${Math.floor(100 + Math.random() * 899)}`;
     const now = new Date();
+    const notasItems = cart
+      .filter((c) => c.nota)
+      .map((c) => `${c.nombre}: ${c.nota}`)
+      .join(' | ');
+    const notaCombinada = [notas.trim(), notasItems].filter(Boolean).join(' · ');
+
     const orderObj = {
       id,
       tipoSolicitud: 'normal',
@@ -393,8 +635,8 @@ export default function App() {
       rtn: rtn.trim(),
       metodoPago,
       referenciaPago: metodoPago === 'Transferencia bancaria' ? referenciaPago.trim() : '',
-      notas: notas.trim(),
-      items: cartItems.map((i) => ({
+      notas: notaCombinada,
+      items: cart.map((i) => ({
         nombre: i.nombre,
         tamano: i.tamano,
         cantidad: i.cantidad,
@@ -411,12 +653,12 @@ export default function App() {
 
     await pushOrder(orderObj);
     setSubmitting(false);
-    setCart({});
+    setCart([]);
     setShowCheckout(false);
     setNotas('');
     setReferenciaPago('');
-    setActiveTab('mis_pedidos');
-    showToast(`¡Pedido ${id} enviado! Ya llegó a nuestra caja.`);
+    setView('mis_pedidos');
+    showToast(`¡Pedido ${id} enviado directo a Caja!`);
   };
 
   const grandeConfig = useMemo(
@@ -434,7 +676,7 @@ export default function App() {
   const handleEnviarPedidoGrande = async (e) => {
     e.preventDefault();
     if (!grandeNombre.trim() || !grandeTelefono.trim() || !grandeDireccion.trim() || !grandeFecha) {
-      setGrandeError('Completa el nombre de la institución/empresa, teléfono, dirección y fecha.');
+      setGrandeError('Completa el nombre, teléfono, dirección y fecha de entrega.');
       return;
     }
     setGrandeError('');
@@ -442,17 +684,25 @@ export default function App() {
 
     const id = `WEB-${Math.floor(100 + Math.random() * 899)}`;
     const now = new Date();
+    const notaEscuela = tipoGrande === 'Escuela' ? 'Empaque individual pieza por pieza | ' : '';
     const orderObj = {
       id,
       tipoSolicitud: 'grande',
-      canal: tipoGrande,
+      canal: tipoGrande === 'Escuela' ? 'Escuela crédito' : tipoGrande,
       cliente: grandeNombre.trim(),
       contacto: grandeContacto.trim(),
       telefono: grandeTelefono.trim(),
       direccion: grandeDireccion.trim(),
       fechaProgramada: grandeFecha,
-      metodoPago: tipoGrande === 'Mayorista' ? 'Crédito (2-6 semanas)' : tipoGrande === 'Escuela' ? 'Crédito (1 semana) / Contado' : 'Anticipo 50% + Saldo',
-      notas: `${grandeNotas.trim()}${grandeContacto.trim() ? ` | Contacto: ${grandeContacto.trim()}` : ''} | Fecha entrega: ${grandeFecha}`.trim(),
+      metodoPago:
+        tipoGrande === 'Mayorista'
+          ? 'Crédito (2-6 semanas)'
+          : tipoGrande === 'Escuela'
+          ? 'Crédito (1 semana)'
+          : 'Anticipo 50% + Saldo',
+      notas: `${notaEscuela}${grandeNotas.trim()}${
+        grandeContacto.trim() ? ` | Contacto: ${grandeContacto.trim()}` : ''
+      } | Fecha entrega: ${grandeFecha}`.trim(),
       items: [
         {
           nombre: `Pedido especial (${grandeConfig.titulo})`,
@@ -473,8 +723,8 @@ export default function App() {
     await pushOrder(orderObj);
     setSubmitting(false);
     setGrandeNotas('');
-    setActiveTab('mis_pedidos');
-    showToast(`¡Solicitud ${id} enviada! Ventas la revisará en breve.`);
+    setView('mis_pedidos');
+    showToast(`¡Solicitud ${id} enviada a Arte y Pizza!`);
   };
 
   const saveConfig = () => {
@@ -492,19 +742,24 @@ export default function App() {
     const detalle = (order.items || [])
       .map((i) => `• ${i.cantidad}x ${i.nombre} (${i.tamano})`)
       .join('\n');
-    const msg = `Hola Arte y Pizza 🍕\nAcabo de enviar mi pedido *${order.id}*:\n${detalle}\nTotal: *${formatL(order.total)}*\nNombre: ${order.cliente}\nDirección: ${order.direccion}\nPago: ${order.metodoPago}${order.referenciaPago ? ` (Ref: ${order.referenciaPago})` : ''}\n\nEnvío mi confirmación / comprobante por aquí.`;
+    const msg = `Hola Arte y Pizza 🍕\nAcabo de enviar mi pedido *${order.id}*:\n${detalle}\nTotal: *${formatL2(
+      order.total
+    )}*\nNombre: ${order.cliente}\nDirección: ${order.direccion}\nPago: ${order.metodoPago}${
+      order.referenciaPago ? ` (Ref: ${order.referenciaPago})` : ''
+    }\n\nEnvío mi confirmación / comprobante por aquí.`;
     return `https://wa.me/${WHATSAPP_TIENDA}?text=${encodeURIComponent(msg)}`;
   };
 
+  const getCartCountForItem = (itemId) =>
+    cart.filter((c) => c.itemId === itemId).reduce((a, b) => a + b.cantidad, 0);
+
   return (
-    <div className="min-h-screen bg-[#F8F6F2] text-gray-800 pb-28">
-      {/* Top Toast */}
+    <div className="min-h-screen bg-white text-gray-900 pb-28">
+      {/* Toast */}
       {toast && (
         <div
-          className={`fixed bottom-24 right-4 z-50 px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 transition-all ${
-            toast.type === 'warning'
-              ? 'bg-amber-600 text-white'
-              : 'bg-[#1B4332] text-white'
+          className={`fixed bottom-24 right-4 z-50 px-4 py-3 rounded-2xl shadow-xl text-xs sm:text-sm font-semibold flex items-center gap-2 ${
+            toast.type === 'warning' ? 'bg-amber-600 text-white' : 'bg-[#1B4332] text-white'
           }`}
         >
           <CheckCircle2 className="w-4 h-4 shrink-0" />
@@ -512,36 +767,59 @@ export default function App() {
         </div>
       )}
 
-      {/* Header */}
-      <header className="sticky top-0 z-30 bg-[#1B4332] text-white shadow-md">
-        <div className="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-[#8B261D] flex items-center justify-center shadow-inner shrink-0 border border-white/20">
-              <Pizza className="w-5 h-5 text-white" />
-            </div>
+      {/* PedidosYa-style Sticky Top Header */}
+      <header className="sticky top-0 z-30 bg-white border-b border-gray-100">
+        <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {view !== 'menu' ? (
+              <button
+                onClick={() => setView('menu')}
+                className="w-9 h-9 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center shrink-0"
+              >
+                <ChevronLeft className="w-5 h-5 text-gray-800" />
+              </button>
+            ) : (
+              <img
+                src="/logo-arte-y-pizza.jpg"
+                alt="Arte y Pizza"
+                className="w-10 h-10 rounded-full object-contain border border-gray-200 bg-white p-0.5 shrink-0"
+              />
+            )}
             <div className="truncate">
-              <h1 className="font-bold text-base sm:text-lg leading-tight tracking-tight">
+              <h1 className="font-extrabold text-base text-gray-900 leading-tight truncate">
                 Arte y Pizza
               </h1>
-              <p className="text-[11px] text-emerald-100/85 italic truncate">
-                "El secreto del arte está en tu paladar"
+              <p className="text-[11px] text-gray-500 truncate">
+                Tegucigalpa · Masa artesanal 48 h
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
+            {view === 'menu' && (
+              <button
+                onClick={() => setShowSearch((s) => !s)}
+                aria-label="Buscar en el menú"
+                className={`w-9 h-9 rounded-full flex items-center justify-center transition ${
+                  showSearch ? 'bg-[#1B4332] text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                }`}
+              >
+                <Search className="w-4 h-4" />
+              </button>
+            )}
+
             <button
-              onClick={() => setActiveTab('mis_pedidos')}
-              className={`relative px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition ${
-                activeTab === 'mis_pedidos'
-                  ? 'bg-white text-[#1B4332]'
-                  : 'bg-white/10 hover:bg-white/20 text-white'
+              onClick={() => setView('mis_pedidos')}
+              className={`relative px-3 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 transition ${
+                view === 'mis_pedidos'
+                  ? 'bg-[#8B261D] text-white'
+                  : 'bg-gray-100 text-gray-800 hover:bg-gray-200'
               }`}
             >
-              <Clock className="w-4 h-4" />
+              <Clock className="w-3.5 h-3.5" />
               <span>Mis pedidos</span>
               {activeMyOrdersCount > 0 && (
-                <span className="ml-0.5 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-[#D94E41] text-white">
+                <span className="px-1.5 py-0.5 text-[10px] font-extrabold rounded-full bg-[#8B261D] text-white ring-2 ring-white">
                   {activeMyOrdersCount}
                 </span>
               )}
@@ -552,188 +830,367 @@ export default function App() {
                 setTempFbUrl(fbUrl);
                 setShowConfig(true);
               }}
-              title="Estado de conexión en vivo"
-              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition relative"
+              title="Conexión en vivo"
+              className="w-9 h-9 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600 flex items-center justify-center relative"
             >
               <Settings className="w-4 h-4" />
               <span
                 className={`absolute top-1.5 right-1.5 w-2 h-2 rounded-full ${
-                  fbUrl && syncOk ? 'bg-emerald-400' : 'bg-amber-300'
+                  fbUrl && syncOk ? 'bg-emerald-500' : 'bg-amber-400'
                 }`}
               />
             </button>
           </div>
         </div>
 
-        {/* Navigation Tabs */}
-        <div className="max-w-3xl mx-auto px-4 pb-3">
-          <div className="grid grid-cols-2 gap-2 bg-[#143326] p-1 rounded-xl">
-            <button
-              onClick={() => setActiveTab('ahora')}
-              className={`py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5 ${
-                activeTab === 'ahora'
-                  ? 'bg-white text-[#1B4332] shadow-sm'
-                  : 'text-emerald-100/80 hover:text-white'
-              }`}
-            >
-              <Pizza className="w-4 h-4" />
-              Pedir pizza ahora
-            </button>
-            <button
-              onClick={() => setActiveTab('grandes')}
-              className={`py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-1.5 ${
-                activeTab === 'grandes'
-                  ? 'bg-white text-[#1B4332] shadow-sm'
-                  : 'text-emerald-100/80 hover:text-white'
-              }`}
-            >
-              <Sparkles className="w-4 h-4" />
-              Pedidos grandes
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <main className="max-w-3xl mx-auto px-4 pt-5">
-        {/* TAB 1: PEDIR PIZZA AHORA */}
-        {activeTab === 'ahora' && (
-          <div className="space-y-4">
-            <div className="bg-white border border-stone-200 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-sm">
-              <div>
-                <h2 className="font-bold text-gray-900 text-base">
-                  Masa artesanal con 48 horas de reposo
-                </h2>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  Elige tu tamaño (8", 10" o 12"), arma tu pedido y síguelo en vivo hasta tu puerta.
-                </p>
-              </div>
-              <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 shrink-0">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                Horno encendido
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {MENU_PIZZAS.map((pizza) => {
-                const activeSize = selectedSizes[pizza.id] || '10"';
-                const currentPrice = pizza.precios[activeSize];
-                const qty = getQtyInCart(pizza.id, activeSize);
-
-                return (
-                  <div
-                    key={pizza.id}
-                    className="bg-white rounded-2xl border border-stone-200 p-4 shadow-sm flex flex-col justify-between hover:border-[#8B261D]/40 transition"
-                  >
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <h3 className="font-bold text-gray-900 text-base leading-snug">
-                          {pizza.nombre}
-                        </h3>
-                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#8B261D]/10 text-[#8B261D] shrink-0">
-                          {pizza.etiqueta}
-                        </span>
-                      </div>
-                      <p className="text-xs text-gray-500 mt-1.5 leading-relaxed">
-                        {pizza.descripcion}
-                      </p>
-
-                      {/* Size selector */}
-                      <div className="mt-3">
-                        <p className="text-[11px] font-medium text-gray-500 mb-1.5">
-                          Tamaño:
-                        </p>
-                        <div className="grid grid-cols-3 gap-1.5">
-                          {TAMANOS.map((t) => {
-                            const isSelected = activeSize === t.key;
-                            const countInThisSize = getQtyInCart(pizza.id, t.key);
-                            return (
-                              <button
-                                key={t.key}
-                                type="button"
-                                onClick={() =>
-                                  setSelectedSizes((prev) => ({
-                                    ...prev,
-                                    [pizza.id]: t.key,
-                                  }))
-                                }
-                                className={`relative py-1.5 px-2 rounded-lg text-xs font-semibold border transition ${
-                                  isSelected
-                                    ? 'bg-[#1B4332] text-white border-[#1B4332]'
-                                    : 'bg-stone-50 text-gray-700 border-stone-200 hover:bg-stone-100'
-                                }`}
-                              >
-                                {t.key}
-                                {countInThisSize > 0 && (
-                                  <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#8B261D] text-white text-[10px] flex items-center justify-center font-bold">
-                                    {countInThisSize}
-                                  </span>
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="mt-4 pt-3 border-t border-stone-100 flex items-center justify-between">
-                      <div>
-                        <span className="text-[11px] text-gray-400 block leading-none">
-                          Precio ({activeSize})
-                        </span>
-                        <span className="text-lg font-extrabold text-gray-900">
-                          {formatL(currentPrice)}
-                        </span>
-                      </div>
-
-                      {qty === 0 ? (
-                        <button
-                          type="button"
-                          onClick={() => updateCart(pizza, activeSize, 1)}
-                          className="px-3.5 py-2 rounded-xl bg-[#8B261D] hover:bg-[#731F17] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition"
-                        >
-                          <Plus className="w-4 h-4" />
-                          Agregar
-                        </button>
-                      ) : (
-                        <div className="flex items-center gap-2 bg-stone-100 rounded-xl p-1 border border-stone-200">
-                          <button
-                            type="button"
-                            onClick={() => updateCart(pizza, activeSize, -1)}
-                            className="w-7 h-7 rounded-lg bg-white text-gray-700 hover:text-[#8B261D] flex items-center justify-center shadow-sm"
-                          >
-                            <Minus className="w-3.5 h-3.5" />
-                          </button>
-                          <span className="w-5 text-center text-sm font-bold text-gray-900">
-                            {qty}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => updateCart(pizza, activeSize, 1)}
-                            className="w-7 h-7 rounded-lg bg-[#1B4332] text-white hover:bg-[#143326] flex items-center justify-center shadow-sm"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+        {/* Search Input Bar */}
+        {view === 'menu' && showSearch && (
+          <div className="max-w-2xl mx-auto px-4 pb-3">
+            <div className="relative">
+              <Search className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                autoFocus
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Buscar pizza, promo o combo..."
+                className="w-full pl-10 pr-9 py-2.5 text-sm rounded-full bg-gray-100 focus:bg-white border border-transparent focus:border-gray-300 focus:outline-none"
+              />
+              {searchQuery && (
+                <button
+                  onClick={() => setSearchQuery('')}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
             </div>
           </div>
         )}
 
-        {/* TAB 2: PEDIDOS GRANDES */}
-        {activeTab === 'grandes' && (
+        {/* Quick Filter Pills (PedidosYa style: Descuentos, Más vendidos, Precio más bajo, Pedidos grandes) */}
+        {view === 'menu' && (
+          <div className="max-w-2xl mx-auto px-4 pb-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar">
+            {[
+              { id: 'descuentos', label: 'Descuentos' },
+              { id: 'mas_vendidos', label: 'Más vendidos' },
+              { id: 'precio_bajo', label: 'Precio más bajo primero' },
+            ].map((pill) => {
+              const active = quickFilter === pill.id;
+              return (
+                <button
+                  key={pill.id}
+                  onClick={() => setQuickFilter(active ? 'todos' : pill.id)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition border ${
+                    active
+                      ? 'bg-[#1B4332] text-white border-[#1B4332]'
+                      : 'bg-gray-100 text-gray-800 border-transparent hover:bg-gray-200'
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              );
+            })}
+            <button
+              onClick={() => setView('grandes')}
+              className="px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap bg-[#8B261D]/10 text-[#8B261D] hover:bg-[#8B261D]/15 flex items-center gap-1"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              Pedidos grandes
+            </button>
+          </div>
+        )}
+
+        {/* Category Underline Tabs (PedidosYa style) */}
+        {view === 'menu' && (
+          <div className="max-w-2xl mx-auto px-4 flex items-center gap-5 overflow-x-auto no-scrollbar border-t border-gray-100">
+            {CATEGORIAS.map((cat) => {
+              const active = activeCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  onClick={() => setActiveCategory(cat)}
+                  className={`py-2.5 text-xs sm:text-sm whitespace-nowrap border-b-2 transition ${
+                    active
+                      ? 'border-gray-900 font-extrabold text-gray-900'
+                      : 'border-transparent font-semibold text-gray-500 hover:text-gray-800'
+                  }`}
+                >
+                  {cat}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </header>
+
+      {/* ==================== MAIN CONTENT ==================== */}
+      <main className="max-w-2xl mx-auto px-4 pt-4">
+        {/* VIEW 1: MENU ESTILO PEDIDOSYA */}
+        {view === 'menu' && (
+          <div className="space-y-6">
+            {/* Brand Strip */}
+            {!searchQuery && activeCategory === 'Todas' && quickFilter === 'todos' && (
+              <>
+                <div className="rounded-2xl bg-[#F8F6F2] border border-stone-200 p-3.5 flex items-center gap-3.5">
+                  <img
+                    src="/logo-arte-y-pizza.jpg"
+                    alt="Logo Arte y Pizza"
+                    className="w-14 h-14 rounded-2xl object-contain bg-white p-1 border border-stone-200 shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 text-xs font-extrabold text-gray-900">
+                        <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                        4.9
+                      </span>
+                      <span className="text-xs text-gray-500">· Horno encendido · Envío rápido</span>
+                    </div>
+                    <p className="text-xs text-gray-600 mt-0.5 italic">
+                      "El secreto del arte está en tu paladar"
+                    </p>
+                  </div>
+                </div>
+
+                {/* Carousel 1: Encontramos lo que buscas (Soft gray container like a12.jpeg) */}
+                {masVendidosList.length > 0 && (
+                  <section className="bg-[#EDEDED] rounded-3xl p-4 space-y-3">
+                    <h2 className="text-lg font-extrabold text-gray-900">
+                      Encontramos lo que buscas
+                    </h2>
+                    <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+                      {masVendidosList.map((item) => {
+                        const basePrice = precioBaseMinimo(item);
+                        const finalPrice = precioConDescuento(basePrice, item.descuentoPct);
+                        const inCart = getCartCountForItem(item.id);
+                        return (
+                          <div
+                            key={item.id}
+                            onClick={() => openProductDetail(item)}
+                            className="w-44 shrink-0 bg-white rounded-2xl overflow-hidden shadow-xs cursor-pointer active:scale-[0.99] transition"
+                          >
+                            <div className="relative h-36 bg-gray-100">
+                              <ProductImage
+                                src={item.imagen}
+                                alt={item.nombre}
+                                className="w-full h-full"
+                              />
+                              {Number(item.descuentoPct) > 0 && (
+                                <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-[#FDE047] text-gray-900 text-[11px] font-extrabold shadow-xs">
+                                  {item.descuentoPct}% OFF
+                                </span>
+                              )}
+                              <button
+                                type="button"
+                                className="absolute bottom-2 right-2 w-9 h-9 rounded-full bg-white shadow-md flex items-center justify-center text-gray-900 font-bold"
+                              >
+                                {inCart > 0 ? (
+                                  <span className="text-xs font-extrabold text-[#8B261D]">
+                                    {inCart}
+                                  </span>
+                                ) : (
+                                  <Plus className="w-4 h-4" />
+                                )}
+                              </button>
+                            </div>
+                            <div className="p-3">
+                              <div className="text-xs font-bold text-gray-900 line-clamp-2 min-h-[32px]">
+                                {item.nombre}
+                              </div>
+                              <div className="mt-1.5 flex items-baseline gap-1.5">
+                                <span className="text-sm font-extrabold text-gray-900">
+                                  {formatL(finalPrice)}
+                                </span>
+                                {Number(item.descuentoPct) > 0 && (
+                                  <span className="text-[11px] text-gray-400 line-through">
+                                    {formatL(basePrice)}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+                )}
+
+                {/* Carousel 2: Los mejores descuentos (like a12.jpeg) */}
+                {descuentosList.length > 0 && (
+                  <section className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-lg font-extrabold text-gray-900">
+                        Los mejores descuentos
+                      </h2>
+                      <span className="text-xs font-bold text-[#8B261D] flex items-center gap-1">
+                        <Tag className="w-3.5 h-3.5" />
+                        Promos activas
+                      </span>
+                    </div>
+                    <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+                      {descuentosList.map((item) => {
+                        const basePrice = precioBaseMinimo(item);
+                        const finalPrice = precioConDescuento(basePrice, item.descuentoPct);
+                        const inCart = getCartCountForItem(item.id);
+                        return (
+                          <div
+                            key={item.id}
+                            onClick={() => openProductDetail(item)}
+                            className="w-44 shrink-0 cursor-pointer active:scale-[0.99] transition"
+                          >
+                            <div className="relative h-36 rounded-2xl overflow-hidden bg-gray-100 border border-gray-100">
+                              <ProductImage
+                                src={item.imagen}
+                                alt={item.nombre}
+                                className="w-full h-full"
+                              />
+                              <span className="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-[#FDE047] text-gray-900 text-[11px] font-extrabold shadow-xs">
+                                {item.descuentoPct}% OFF
+                              </span>
+                              <button
+                                type="button"
+                                className="absolute bottom-2 right-2 w-9 h-9 rounded-full bg-white shadow-md flex items-center justify-center text-gray-900"
+                              >
+                                {inCart > 0 ? (
+                                  <span className="text-xs font-extrabold text-[#8B261D]">
+                                    {inCart}
+                                  </span>
+                                ) : (
+                                  <Plus className="w-4 h-4" />
+                                )}
+                              </button>
+                            </div>
+                            <div className="pt-2">
+                              <div className="text-xs font-bold text-gray-900 line-clamp-1">
+                                {item.nombre}
+                              </div>
+                              <div className="flex items-baseline gap-1.5 mt-0.5">
+                                <span className="text-sm font-extrabold text-gray-900">
+                                  {formatL(finalPrice)}
+                                </span>
+                                <span className="text-[11px] text-gray-400 line-through">
+                                  {formatL(basePrice)}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+                )}
+              </>
+            )}
+
+            {/* Vertical Product List (PedidosYa style like 123.jpeg) */}
+            <section className="space-y-2">
+              <h2 className="text-lg font-extrabold text-gray-900 pb-1">
+                {activeCategory === 'Todas' ? 'Todo el menú' : activeCategory}
+              </h2>
+
+              {filteredCatalogo.length === 0 ? (
+                <div className="py-10 text-center text-sm text-gray-500">
+                  No encontramos productos con ese filtro.
+                </div>
+              ) : (
+                <div className="divide-y divide-gray-100">
+                  {filteredCatalogo.map((item) => {
+                    const basePrice = precioBaseMinimo(item);
+                    const finalPrice = precioConDescuento(basePrice, item.descuentoPct);
+                    const inCart = getCartCountForItem(item.id);
+                    const agotado = item.disponible === false;
+
+                    return (
+                      <div
+                        key={item.id}
+                        onClick={() => openProductDetail(item)}
+                        className={`py-4 flex items-center justify-between gap-4 cursor-pointer transition ${
+                          agotado ? 'opacity-55' : 'hover:bg-gray-50/70'
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex items-center gap-1.5 text-xs text-gray-700 font-semibold">
+                            <Star className="w-3.5 h-3.5 fill-gray-900 text-gray-900" />
+                            <span>{item.rating || 4.8}</span>
+                            <span className="text-gray-400 font-normal">
+                              ({item.resenas || 45})
+                            </span>
+                            {item.masVendido && (
+                              <span className="text-gray-900 font-bold">· Más vendido</span>
+                            )}
+                          </div>
+
+                          <h3 className="font-extrabold text-sm sm:text-base text-gray-900 leading-snug">
+                            {item.nombre}
+                          </h3>
+
+                          <p className="text-xs text-gray-500 line-clamp-2 leading-relaxed">
+                            {item.descripcion}
+                          </p>
+
+                          <div className="pt-1 flex items-center flex-wrap gap-2">
+                            {Number(item.descuentoPct) > 0 && (
+                              <span className="px-2 py-0.5 rounded-full bg-[#FDE047] text-gray-900 text-[10px] font-extrabold">
+                                {item.descuentoPct}% DTO
+                              </span>
+                            )}
+                            <span className="text-sm sm:text-base font-extrabold text-gray-900">
+                              {!item.esCombo && <span className="text-[11px] font-normal text-gray-500 mr-1">Desde</span>}
+                              {formatL(finalPrice)}
+                            </span>
+                            {Number(item.descuentoPct) > 0 && (
+                              <span className="text-xs text-gray-400 line-through">
+                                {formatL(basePrice)}
+                              </span>
+                            )}
+                            {agotado && (
+                              <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[10px] font-bold">
+                                Agotado
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="relative w-28 h-28 rounded-2xl overflow-hidden bg-gray-100 shrink-0 border border-gray-100">
+                          <ProductImage
+                            src={item.imagen}
+                            alt={item.nombre}
+                            className="w-full h-full"
+                          />
+                          {!agotado && (
+                            <button
+                              type="button"
+                              className="absolute bottom-2 right-2 w-8 h-8 rounded-full bg-white shadow-md flex items-center justify-center text-gray-900"
+                            >
+                              {inCart > 0 ? (
+                                <span className="text-xs font-extrabold text-[#8B261D]">
+                                  {inCart}
+                                </span>
+                              ) : (
+                                <Plus className="w-4 h-4" />
+                              )}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+
+        {/* VIEW 2: PEDIDOS GRANDES */}
+        {view === 'grandes' && (
           <div className="space-y-4">
-            <div className="bg-white border border-stone-200 rounded-2xl p-4 shadow-sm">
-              <h2 className="font-bold text-gray-900 text-base">
+            <div className="bg-[#F8F6F2] border border-stone-200 rounded-2xl p-4">
+              <h2 className="font-extrabold text-gray-900 text-base">
                 Pedidos para escuelas, eventos y mayoristas
               </h2>
-              <p className="text-xs text-gray-500 mt-0.5">
-                Selecciona el tipo de solicitud y nuestro equipo de ventas te confirmará horario,
-                condiciones de pago y entrega.
+              <p className="text-xs text-gray-600 mt-0.5">
+                Selecciona el tipo de solicitud y nuestro equipo de ventas te confirmará horario y
+                entrega.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-4">
@@ -745,17 +1202,15 @@ export default function App() {
                       key={item.id}
                       type="button"
                       onClick={() => setTipoGrande(item.id)}
-                      className={`text-left p-3.5 rounded-xl border-2 transition ${
+                      className={`text-left p-3.5 rounded-2xl border-2 transition ${
                         active
-                          ? 'border-[#1B4332] bg-emerald-50/60'
-                          : 'border-stone-200 bg-white hover:border-stone-300'
+                          ? 'border-[#1B4332] bg-white shadow-xs'
+                          : 'border-stone-200 bg-white/70 hover:border-stone-300'
                       }`}
                     >
                       <div
-                        className={`w-8 h-8 rounded-lg flex items-center justify-center mb-2 ${
-                          active
-                            ? 'bg-[#1B4332] text-white'
-                            : 'bg-stone-100 text-gray-600'
+                        className={`w-8 h-8 rounded-xl flex items-center justify-center mb-2 ${
+                          active ? 'bg-[#1B4332] text-white' : 'bg-stone-100 text-gray-600'
                         }`}
                       >
                         <Icon className="w-4 h-4" />
@@ -770,14 +1225,14 @@ export default function App() {
 
             <form
               onSubmit={handleEnviarPedidoGrande}
-              className="bg-white border border-stone-200 rounded-2xl p-5 shadow-sm space-y-4"
+              className="bg-white border border-gray-200 rounded-2xl p-5 space-y-4"
             >
-              <div className="flex items-center justify-between border-b border-stone-100 pb-3">
+              <div className="flex items-center justify-between border-b border-gray-100 pb-3">
                 <h3 className="font-bold text-gray-900 text-sm">
-                  Datos de tu solicitud — {grandeConfig.titulo}
+                  Solicitud — {grandeConfig.titulo}
                 </h3>
-                <span className="text-xs font-semibold text-[#8B261D]">
-                  Ref. {formatL(grandeConfig.precioUnidad)} / unidad
+                <span className="text-xs font-bold text-[#8B261D]">
+                  Ref. {formatL(grandeConfig.precioUnidad)} / ud
                 </span>
               </div>
 
@@ -788,7 +1243,7 @@ export default function App() {
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 mb-1">
                     Institución, empresa o nombre *
@@ -798,7 +1253,7 @@ export default function App() {
                     value={grandeNombre}
                     onChange={(e) => setGrandeNombre(e.target.value)}
                     placeholder="Ej. Escuela Bilingüe del Valle"
-                    className="w-full px-3 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-[#1B4332]"
+                    className="w-full px-3 py-2.5 text-sm rounded-xl border border-gray-300"
                   />
                 </div>
                 <div>
@@ -810,7 +1265,7 @@ export default function App() {
                     value={grandeContacto}
                     onChange={(e) => setGrandeContacto(e.target.value)}
                     placeholder="Ej. Lic. Ana Morales"
-                    className="w-full px-3 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-[#1B4332]"
+                    className="w-full px-3 py-2.5 text-sm rounded-xl border border-gray-300"
                   />
                 </div>
                 <div>
@@ -821,8 +1276,8 @@ export default function App() {
                     type="tel"
                     value={grandeTelefono}
                     onChange={(e) => setGrandeTelefono(e.target.value)}
-                    placeholder="+504 9999-0000"
-                    className="w-full px-3 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-[#1B4332]"
+                    placeholder="+504 9580-0389"
+                    className="w-full px-3 py-2.5 text-sm rounded-xl border border-gray-300"
                   />
                 </div>
                 <div>
@@ -833,7 +1288,7 @@ export default function App() {
                     type="date"
                     value={grandeFecha}
                     onChange={(e) => setGrandeFecha(e.target.value)}
-                    className="w-full px-3 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-[#1B4332]"
+                    className="w-full px-3 py-2.5 text-sm rounded-xl border border-gray-300"
                   />
                 </div>
               </div>
@@ -846,12 +1301,12 @@ export default function App() {
                   type="text"
                   value={grandeDireccion}
                   onChange={(e) => setGrandeDireccion(e.target.value)}
-                  placeholder="Colonia, referencia o ciudad de entrega"
-                  className="w-full px-3 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-[#1B4332]"
+                  placeholder="Colonia, referencia o ciudad"
+                  className="w-full px-3 py-2.5 text-sm rounded-xl border border-gray-300"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3.5">
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-gray-700 mb-1">
                     Cantidad ({grandeConfig.unidad})
@@ -861,7 +1316,7 @@ export default function App() {
                     min="5"
                     value={grandeCantidad}
                     onChange={(e) => setGrandeCantidad(e.target.value)}
-                    className="w-full px-3 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-[#1B4332]"
+                    className="w-full px-3 py-2.5 text-sm rounded-xl border border-gray-300"
                   />
                 </div>
                 <div>
@@ -871,7 +1326,7 @@ export default function App() {
                   <select
                     value={grandeTamano}
                     onChange={(e) => setGrandeTamano(e.target.value)}
-                    className="w-full px-3 py-2.5 text-sm rounded-xl border border-stone-300 bg-white focus:outline-none focus:ring-2 focus:ring-[#1B4332]"
+                    className="w-full px-3 py-2.5 text-sm rounded-xl border border-gray-300 bg-white"
                   >
                     <option value='8"'>8" Personal</option>
                     <option value='10"'>10" Mediana</option>
@@ -883,26 +1338,26 @@ export default function App() {
 
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Detalles especiales (sabores, temática, empaque por pieza)
+                  Detalles especiales (sabores, horario, temática)
                 </label>
                 <textarea
                   rows="2"
                   value={grandeNotas}
                   onChange={(e) => setGrandeNotas(e.target.value)}
                   placeholder="Ej. Mitad pepperoni, mitad saludable; entrega a las 9:30 AM."
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-[#1B4332]"
+                  className="w-full px-3 py-2 text-sm rounded-xl border border-gray-300"
                 />
               </div>
 
-              <div className="bg-stone-50 border border-stone-200 rounded-xl p-3.5 flex items-center justify-between">
+              <div className="bg-gray-50 border border-gray-200 rounded-xl p-3.5 flex items-center justify-between">
                 <div className="text-xs text-gray-600">
-                  <div>Subtotal estimado: {formatL(estimadoGrande.sub)}</div>
-                  <div>ISV (15%): {formatL(estimadoGrande.tax)}</div>
+                  <div>Subtotal estimado: {formatL2(estimadoGrande.sub)}</div>
+                  <div>ISV (15%): {formatL2(estimadoGrande.tax)}</div>
                 </div>
                 <div className="text-right">
                   <span className="text-[11px] text-gray-500 block">Total estimado</span>
                   <span className="text-lg font-extrabold text-[#1B4332]">
-                    {formatL(estimadoGrande.total)}
+                    {formatL2(estimadoGrande.total)}
                   </span>
                 </div>
               </div>
@@ -910,28 +1365,33 @@ export default function App() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-3 rounded-xl bg-[#8B261D] hover:bg-[#731F17] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition disabled:opacity-60"
+                className="w-full py-3.5 rounded-full bg-[#8B261D] hover:bg-[#731F17] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md transition disabled:opacity-60"
               >
                 <Calendar className="w-4 h-4" />
-                {submitting ? 'Enviando solicitud...' : 'Enviar solicitud de pedido grande'}
+                {submitting ? 'Enviando...' : 'Enviar solicitud de pedido grande'}
               </button>
             </form>
           </div>
         )}
 
-        {/* TAB 3: MIS PEDIDOS (SEGUIMIENTO EN VIVO) */}
-        {activeTab === 'mis_pedidos' && (
+        {/* VIEW 3: MIS PEDIDOS (SEGUIMIENTO EN VIVO) */}
+        {view === 'mis_pedidos' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <div>
-                <h2 className="font-bold text-gray-900 text-lg">Seguimiento en vivo</h2>
-                <p className="text-xs text-gray-500">
-                  El estado se actualiza automáticamente conforme avanzamos tu pedido.
-                </p>
+              <div className="flex items-center gap-2.5">
+                <img
+                  src="/logo-arte-y-pizza.jpg"
+                  alt="Arte y Pizza"
+                  className="w-10 h-10 rounded-full object-contain border border-gray-200 p-0.5 bg-white"
+                />
+                <div>
+                  <h2 className="font-extrabold text-gray-900 text-base">Seguimiento en vivo</h2>
+                  <p className="text-xs text-gray-500">Contacto: {TELEFONO_VISIBLE}</p>
+                </div>
               </div>
               <button
-                onClick={fetchOrders}
-                className="px-3 py-1.5 rounded-xl bg-white border border-stone-200 text-xs font-semibold text-gray-700 hover:bg-stone-50 flex items-center gap-1.5"
+                onClick={syncFromSource}
+                className="px-3 py-1.5 rounded-full bg-gray-100 hover:bg-gray-200 text-xs font-bold text-gray-700 flex items-center gap-1.5"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 Actualizar
@@ -939,20 +1399,21 @@ export default function App() {
             </div>
 
             {myOrders.length === 0 ? (
-              <div className="bg-white border border-stone-200 rounded-2xl p-8 text-center shadow-sm">
-                <div className="w-12 h-12 rounded-2xl bg-stone-100 text-stone-400 flex items-center justify-center mx-auto mb-3">
-                  <Pizza className="w-6 h-6" />
-                </div>
-                <h3 className="font-bold text-gray-800">Aún no tienes pedidos activos</h3>
+              <div className="bg-gray-50 border border-gray-200 rounded-3xl p-8 text-center">
+                <img
+                  src="/logo-arte-y-pizza.jpg"
+                  alt="Arte y Pizza"
+                  className="w-16 h-16 rounded-full object-contain mx-auto mb-3 bg-white p-1 border border-gray-200"
+                />
+                <h3 className="font-extrabold text-gray-900">Aún no tienes pedidos activos</h3>
                 <p className="text-xs text-gray-500 mt-1 mb-4">
-                  Arma tu pizza en el menú y aquí verás paso a paso cuando pase a cocina y salga en
-                  camino.
+                  Elige tu pizza favorita y sigue en vivo cada paso desde el horno hasta tu puerta.
                 </p>
                 <button
-                  onClick={() => setActiveTab('ahora')}
-                  className="px-4 py-2 rounded-xl bg-[#1B4332] text-white text-xs font-semibold"
+                  onClick={() => setView('menu')}
+                  className="px-5 py-2.5 rounded-full bg-[#8B261D] text-white text-xs font-bold"
                 >
-                  Ir al menú de pizzas
+                  Ver el menú
                 </button>
               </div>
             ) : (
@@ -964,16 +1425,16 @@ export default function App() {
                 return (
                   <div
                     key={order.id}
-                    className="bg-white border border-stone-200 rounded-2xl p-5 shadow-sm space-y-4"
+                    className="bg-white border border-gray-200 rounded-3xl p-5 shadow-xs space-y-4"
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-2 border-b border-stone-100 pb-3">
+                    <div className="flex flex-wrap items-start justify-between gap-2 border-b border-gray-100 pb-3">
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="font-extrabold text-base text-gray-900">
                             Pedido {order.id}
                           </span>
                           {order.numeroInterno && (
-                            <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
                               Orden #{order.numeroInterno}
                             </span>
                           )}
@@ -984,30 +1445,28 @@ export default function App() {
                       </div>
                       <div className="text-right">
                         <span className="font-extrabold text-base text-[#1B4332]">
-                          {formatL(order.total)}
+                          {formatL2(order.total)}
                         </span>
                         <p className="text-[11px] text-gray-500">{order.metodoPago}</p>
                       </div>
                     </div>
 
-                    {/* Status alert or 5-step tracker */}
                     {isCancelled ? (
-                      <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-medium flex items-center gap-2">
+                      <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-xs font-medium flex items-center gap-2">
                         <AlertCircle className="w-4 h-4 shrink-0" />
-                        Este pedido fue cancelado por caja. Si deseas volver a ordenar, puedes
-                        hacerlo desde el menú.
+                        Este pedido fue cancelado por caja. Puedes realizar uno nuevo cuando gustes.
                       </div>
                     ) : isCorrection ? (
-                      <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium flex items-start gap-2">
+                      <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium flex items-start gap-2">
                         <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                         <div>
                           <span className="font-bold block">Necesitamos confirmar un dato</span>
-                          Nuestro equipo de ventas te escribió para aclarar un detalle o comprobar
-                          el pago antes de pasar tu pedido a cocina.
+                          Nuestro equipo de ventas te escribió para confirmar un detalle o comprobante
+                          de pago antes de pasar tu pedido a cocina.
                         </div>
                       </div>
                     ) : (
-                      <div className="py-2">
+                      <div className="py-1">
                         <div className="grid grid-cols-5 gap-1">
                           {PASOS_ESTADO.map((paso, idx) => {
                             const Icon = paso.icon;
@@ -1019,7 +1478,7 @@ export default function App() {
                                   className={`w-8 h-8 sm:w-9 sm:h-9 rounded-full flex items-center justify-center border-2 transition ${
                                     done
                                       ? 'bg-[#1B4332] border-[#1B4332] text-white'
-                                      : 'bg-stone-50 border-stone-200 text-stone-400'
+                                      : 'bg-gray-50 border-gray-200 text-gray-400'
                                   } ${current ? 'ring-4 ring-emerald-100' : ''}`}
                                 >
                                   <Icon className="w-4 h-4" />
@@ -1036,41 +1495,37 @@ export default function App() {
                           })}
                         </div>
                         {order.motorista && order.estado === 'en_camino' && (
-                          <p className="mt-3 text-center text-xs font-semibold text-[#1B4332] bg-emerald-50 py-1.5 px-3 rounded-lg">
+                          <p className="mt-3 text-center text-xs font-bold text-[#1B4332] bg-emerald-50 py-2 px-3 rounded-xl">
                             Tu repartidor asignado es: {order.motorista}
                           </p>
                         )}
                       </div>
                     )}
 
-                    {/* Items summary */}
-                    <div className="bg-stone-50 rounded-xl p-3 space-y-1 text-xs text-gray-700">
+                    <div className="bg-gray-50 rounded-2xl p-3.5 space-y-1 text-xs text-gray-700">
                       {(order.items || []).map((it, i) => (
                         <div key={i} className="flex justify-between">
                           <span>
                             <strong>{it.cantidad}x</strong> {it.nombre} ({it.tamano})
                           </span>
-                          <span className="font-medium">{formatL(it.precio * it.cantidad)}</span>
+                          <span className="font-semibold">{formatL2(it.precio * it.cantidad)}</span>
                         </div>
                       ))}
-                      <div className="pt-1.5 mt-1.5 border-t border-stone-200 flex justify-between text-[11px] text-gray-500">
-                        <span>Entrega en: {order.direccion}</span>
+                      <div className="pt-1.5 mt-1.5 border-t border-gray-200 flex justify-between text-[11px] text-gray-500">
+                        <span>Entrega: {order.direccion}</span>
                         <span>Incluye 15% ISV</span>
                       </div>
                     </div>
 
-                    {/* WhatsApp button */}
-                    <div className="flex flex-wrap gap-2">
-                      <a
-                        href={buildWhatsappUrl(order)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="flex-1 py-2.5 px-4 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-bold flex items-center justify-center gap-2 transition"
-                      >
-                        <MessageCircle className="w-4 h-4" />
-                        Enviar comprobante o escribir por WhatsApp
-                      </a>
-                    </div>
+                    <a
+                      href={buildWhatsappUrl(order)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full py-3 px-4 rounded-full bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-bold flex items-center justify-center gap-2 transition"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                      Enviar comprobante por WhatsApp ({TELEFONO_VISIBLE})
+                    </a>
                   </div>
                 );
               })
@@ -1079,77 +1534,311 @@ export default function App() {
         )}
       </main>
 
-      {/* Floating Bottom Cart Bar (only on Pedir ahora) */}
-      {activeTab === 'ahora' && totalUnidades > 0 && (
-        <div className="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-stone-200 shadow-2xl">
-          <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-            <div>
-              <div className="text-xs text-gray-500">
-                {totalUnidades} {totalUnidades === 1 ? 'pizza' : 'pizzas'} · Incluye 15% ISV
-              </div>
-              <div className="text-lg font-extrabold text-[#1B4332] leading-tight">
-                {formatL(total)}
-              </div>
-            </div>
+      {/* ==================== FLOATING CART BAR (PedidosYa style) ==================== */}
+      {view === 'menu' && totalUnidades > 0 && !detailItem && (
+        <div className="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-gray-200 shadow-2xl px-4 py-3">
+          <div className="max-w-2xl mx-auto">
             <button
               onClick={() => {
                 setFormError('');
                 setShowCheckout(true);
               }}
-              className="px-5 py-3 rounded-xl bg-[#8B261D] hover:bg-[#731F17] text-white font-bold text-sm flex items-center gap-2 shadow-md transition"
+              className="w-full py-3.5 px-5 rounded-full bg-[#8B261D] hover:bg-[#731F17] text-white font-extrabold text-sm flex items-center justify-between shadow-lg transition"
             >
-              <span>Confirmar pedido</span>
-              <ArrowRight className="w-4 h-4" />
+              <span className="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center text-xs font-extrabold">
+                {totalUnidades}
+              </span>
+              <span>Ver mi pedido</span>
+              <span>{formatL2(total)}</span>
             </button>
           </div>
         </div>
       )}
 
-      {/* Checkout Modal */}
+      {/* ==================== PRODUCT DETAIL SHEET (Matches b12.jpeg) ==================== */}
+      {detailItem && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center">
+          <div className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
+            {/* Scrollable Body */}
+            <div className="overflow-y-auto flex-1">
+              {/* Top Hero Image */}
+              <div className="relative h-60 bg-gray-100">
+                <ProductImage
+                  src={detailItem.imagen}
+                  alt={detailItem.nombre}
+                  className="w-full h-full"
+                />
+                <button
+                  onClick={() => setDetailItem(null)}
+                  className="absolute top-4 left-4 w-10 h-10 rounded-full bg-white shadow-md flex items-center justify-center text-gray-900"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-5 py-3 text-white">
+                  <div className="flex items-center gap-1.5 text-xs font-bold">
+                    <Star className="w-3.5 h-3.5 fill-white text-white" />
+                    <span>{detailItem.rating || 4.8}</span>
+                    <span className="font-normal text-white/80">({detailItem.resenas || 60})</span>
+                    {detailItem.masVendido && <span>· Más vendido</span>}
+                  </div>
+                </div>
+              </div>
+
+              {/* Info Section */}
+              <div className="p-5 space-y-4">
+                <div>
+                  <h2 className="text-xl font-extrabold text-gray-900">{detailItem.nombre}</h2>
+                  <p className="text-sm text-gray-600 mt-1 leading-relaxed">
+                    {detailItem.descripcion}
+                  </p>
+                </div>
+
+                {/* Discount Badge + Price (like b12.jpeg) */}
+                <div className="space-y-1">
+                  {Number(detailItem.descuentoPct) > 0 && (
+                    <span className="inline-block px-3 py-1 rounded-full bg-[#FDE047] text-gray-900 text-xs font-extrabold">
+                      {detailItem.descuentoPct}% DTO
+                    </span>
+                  )}
+                  <div className="flex items-baseline gap-2.5">
+                    <span className="text-2xl font-extrabold text-gray-900">
+                      {formatL(detailPricing.final)}
+                    </span>
+                    {Number(detailItem.descuentoPct) > 0 && (
+                      <span className="text-sm text-gray-400 line-through">
+                        {formatL(detailPricing.original)}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Required Selection Section (like ESPECIALIDAD Requerido in b12.jpeg) */}
+                <div className="pt-3 border-t border-gray-100 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-sm font-extrabold text-gray-900 uppercase tracking-wide">
+                        {detailItem.esCombo ? 'Especialidad' : 'Tamaño'}
+                      </h3>
+                      <p className="text-xs text-gray-500">Elige 1 opción</p>
+                    </div>
+                    <span className="px-3 py-1 rounded-full bg-gray-100 text-gray-800 text-xs font-bold">
+                      Requerido
+                    </span>
+                  </div>
+
+                  <div className="divide-y divide-gray-100">
+                    {detailItem.esCombo
+                      ? (detailItem.especialidades || ['Clásica de la casa']).map((opt, idx) => {
+                          const selected = detailOption === opt;
+                          return (
+                            <button
+                              key={opt}
+                              type="button"
+                              onClick={() => setDetailOption(opt)}
+                              className="w-full py-3.5 flex items-center justify-between text-left"
+                            >
+                              <div>
+                                {idx === 0 && (
+                                  <span className="text-[11px] font-bold text-[#8B261D] block">
+                                    Más popular
+                                  </span>
+                                )}
+                                <span className="text-sm font-semibold text-gray-900">{opt}</span>
+                              </div>
+                              <div
+                                className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
+                                  selected ? 'border-[#8B261D]' : 'border-gray-300'
+                                }`}
+                              >
+                                {selected && (
+                                  <div className="w-2.5 h-2.5 rounded-full bg-[#8B261D]" />
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })
+                      : [
+                          { key: '8"', label: '8" Personal (4 porciones)' },
+                          { key: '10"', label: '10" Mediana (6 porciones)', popular: true },
+                          { key: '12"', label: '12" Familiar (8 porciones)' },
+                        ].map((sz) => {
+                          const selected = detailOption === sz.key;
+                          const raw = Number(detailItem.precios?.[sz.key] || 0);
+                          const finalP = precioConDescuento(raw, detailItem.descuentoPct);
+                          return (
+                            <button
+                              key={sz.key}
+                              type="button"
+                              onClick={() => setDetailOption(sz.key)}
+                              className="w-full py-3.5 flex items-center justify-between text-left"
+                            >
+                              <div>
+                                {sz.popular && (
+                                  <span className="text-[11px] font-bold text-[#8B261D] block">
+                                    Más popular
+                                  </span>
+                                )}
+                                <span className="text-sm font-semibold text-gray-900 block">
+                                  {sz.label}
+                                </span>
+                                <span className="text-xs font-bold text-gray-500">
+                                  {formatL(finalP)}
+                                  {Number(detailItem.descuentoPct) > 0 && (
+                                    <span className="ml-1.5 line-through text-gray-400 font-normal">
+                                      {formatL(raw)}
+                                    </span>
+                                  )}
+                                </span>
+                              </div>
+                              <div
+                                className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
+                                  selected ? 'border-[#8B261D]' : 'border-gray-300'
+                                }`}
+                              >
+                                {selected && (
+                                  <div className="w-2.5 h-2.5 rounded-full bg-[#8B261D]" />
+                                )}
+                              </div>
+                            </button>
+                          );
+                        })}
+                  </div>
+                </div>
+
+                {/* Optional note */}
+                <div className="pt-2">
+                  <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                    Notas para cocina (opcional)
+                  </label>
+                  <input
+                    type="text"
+                    value={detailNota}
+                    onChange={(e) => setDetailNota(e.target.value)}
+                    placeholder="Ej. Sin cebolla, bien dorada..."
+                    className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#8B261D]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Fixed Bottom Action Bar (like b12.jpeg: Tu producto + price, - 1 + and Agregar) */}
+            <div className="border-t border-gray-200 bg-white px-5 py-4 space-y-3">
+              <div className="flex items-end justify-between">
+                <span className="text-base font-extrabold text-gray-900">Tu producto</span>
+                <div className="text-right">
+                  {Number(detailItem.descuentoPct) > 0 && (
+                    <span className="text-xs text-gray-400 line-through block leading-none">
+                      {formatL(detailPricing.original * detailQty)}
+                    </span>
+                  )}
+                  <span className="text-xl font-extrabold text-gray-900">
+                    {formatL(detailPricing.final * detailQty)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <div className="flex items-center justify-between bg-gray-100 rounded-full px-3 py-2.5 w-32 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setDetailQty((q) => Math.max(1, q - 1))}
+                    className="text-gray-700 hover:text-gray-900"
+                  >
+                    <Minus className="w-4 h-4" />
+                  </button>
+                  <span className="font-extrabold text-sm text-gray-900">{detailQty}</span>
+                  <button
+                    type="button"
+                    onClick={() => setDetailQty((q) => q + 1)}
+                    className="text-gray-700 hover:text-gray-900"
+                  >
+                    <Plus className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleAddFromDetail}
+                  className="flex-1 py-3 rounded-full bg-[#8B261D] hover:bg-[#731F17] text-white font-extrabold text-sm shadow-md transition"
+                >
+                  Agregar
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== CHECKOUT MODAL ==================== */}
       {showCheckout && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl max-h-[92vh] overflow-y-auto shadow-2xl">
-            <div className="sticky top-0 bg-white border-b border-stone-100 px-5 py-4 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <div className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto shadow-2xl">
+            <div className="sticky top-0 bg-white border-b border-gray-100 px-5 py-4 flex items-center justify-between">
               <div>
-                <h3 className="font-bold text-gray-900 text-base">Confirmar tu pedido</h3>
+                <h3 className="font-extrabold text-gray-900 text-base">Tu pedido en Arte y Pizza</h3>
                 <p className="text-xs text-gray-500">
-                  Tus datos llegan directo a nuestra caja para validación rápida.
+                  Llega directo a nuestra caja para validación rápida.
                 </p>
               </div>
               <button
                 onClick={() => setShowCheckout(false)}
-                className="p-2 rounded-full hover:bg-stone-100 text-gray-500"
+                className="p-2 rounded-full hover:bg-gray-100 text-gray-500"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <form onSubmit={handleEnviarPedidoAhora} className="p-5 space-y-4">
-              {/* Summary */}
-              <div className="bg-stone-50 rounded-xl p-3.5 border border-stone-200 space-y-1.5">
-                {cartItems.map((it) => (
-                  <div
-                    key={`${it.pizzaId}-${it.tamano}`}
-                    className="flex justify-between text-xs text-gray-700"
-                  >
-                    <span>
-                      <strong>{it.cantidad}x</strong> {it.nombre} ({it.tamano})
-                    </span>
-                    <span className="font-semibold">{formatL(it.precio * it.cantidad)}</span>
+              {/* Cart items with +/- */}
+              <div className="bg-gray-50 rounded-2xl p-3.5 border border-gray-200 space-y-2.5">
+                {cart.map((it) => (
+                  <div key={it.key} className="flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0 flex-1">
+                      <div className="font-bold text-gray-900 truncate">{it.nombre}</div>
+                      <div className="text-[11px] text-gray-500">
+                        {it.tamano}
+                        {it.nota ? ` · ${it.nota}` : ''}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex items-center gap-1.5 bg-white border border-gray-200 rounded-full px-2 py-0.5">
+                        <button
+                          type="button"
+                          onClick={() => updateCartQty(it.key, -1)}
+                          className="text-gray-600"
+                        >
+                          <Minus className="w-3 h-3" />
+                        </button>
+                        <span className="font-bold text-gray-900 w-4 text-center">
+                          {it.cantidad}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => updateCartQty(it.key, 1)}
+                          className="text-gray-600"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </button>
+                      </div>
+                      <span className="font-extrabold text-gray-900 w-16 text-right">
+                        {formatL(it.precio * it.cantidad)}
+                      </span>
+                    </div>
                   </div>
                 ))}
-                <div className="pt-2 mt-2 border-t border-stone-200 space-y-1 text-xs">
+
+                <div className="pt-2 mt-2 border-t border-gray-200 space-y-1 text-xs">
                   <div className="flex justify-between text-gray-500">
                     <span>Subtotal</span>
-                    <span>{formatL(subtotal)}</span>
+                    <span>{formatL2(subtotal)}</span>
                   </div>
                   <div className="flex justify-between text-gray-500">
                     <span>ISV (15%)</span>
-                    <span>{formatL(isv)}</span>
+                    <span>{formatL2(isv)}</span>
                   </div>
                   <div className="flex justify-between text-sm font-extrabold text-[#1B4332] pt-1">
                     <span>Total a pagar</span>
-                    <span>{formatL(total)}</span>
+                    <span>{formatL2(total)}</span>
                   </div>
                 </div>
               </div>
@@ -1163,7 +1852,7 @@ export default function App() {
 
               <div className="space-y-3">
                 <div>
-                  <label className="text-xs font-semibold text-gray-700 flex items-center gap-1.5 mb-1">
+                  <label className="text-xs font-bold text-gray-700 flex items-center gap-1.5 mb-1">
                     <User className="w-3.5 h-3.5 text-gray-400" />
                     Nombre completo *
                   </label>
@@ -1172,13 +1861,13 @@ export default function App() {
                     value={cliente}
                     onChange={(e) => setCliente(e.target.value)}
                     placeholder="Ej. Carlos Mendoza"
-                    className="w-full px-3 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-[#1B4332]"
+                    className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-300"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="text-xs font-semibold text-gray-700 flex items-center gap-1.5 mb-1">
+                    <label className="text-xs font-bold text-gray-700 flex items-center gap-1.5 mb-1">
                       <Phone className="w-3.5 h-3.5 text-gray-400" />
                       Teléfono / WhatsApp *
                     </label>
@@ -1186,12 +1875,12 @@ export default function App() {
                       type="tel"
                       value={telefono}
                       onChange={(e) => setTelefono(e.target.value)}
-                      placeholder="+504 9988-1122"
-                      className="w-full px-3 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-[#1B4332]"
+                      placeholder="+504 9580-0389"
+                      className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-300"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-gray-700 flex items-center gap-1.5 mb-1">
+                    <label className="text-xs font-bold text-gray-700 flex items-center gap-1.5 mb-1">
                       <FileText className="w-3.5 h-3.5 text-gray-400" />
                       RTN (opcional)
                     </label>
@@ -1199,14 +1888,14 @@ export default function App() {
                       type="text"
                       value={rtn}
                       onChange={(e) => setRtn(e.target.value)}
-                      placeholder="Solo si ocupas factura con RTN"
-                      className="w-full px-3 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-[#1B4332]"
+                      placeholder="Solo si ocupas RTN"
+                      className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-300"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="text-xs font-semibold text-gray-700 flex items-center gap-1.5 mb-1">
+                  <label className="text-xs font-bold text-gray-700 flex items-center gap-1.5 mb-1">
                     <MapPin className="w-3.5 h-3.5 text-gray-400" />
                     Dirección exacta de entrega *
                   </label>
@@ -1214,13 +1903,13 @@ export default function App() {
                     type="text"
                     value={direccion}
                     onChange={(e) => setDireccion(e.target.value)}
-                    placeholder="Colonia, calle, número de casa o punto de referencia"
-                    className="w-full px-3 py-2.5 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-[#1B4332]"
+                    placeholder="Colonia, calle, casa o referencia"
+                    className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-300"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                  <label className="block text-xs font-bold text-gray-700 mb-1.5">
                     Forma de pago
                   </label>
                   <div className="grid grid-cols-3 gap-2">
@@ -1229,10 +1918,10 @@ export default function App() {
                         key={m}
                         type="button"
                         onClick={() => setMetodoPago(m)}
-                        className={`py-2 px-2 rounded-xl text-xs font-semibold border transition ${
+                        className={`py-2 px-2 rounded-xl text-xs font-bold border transition ${
                           metodoPago === m
                             ? 'bg-[#1B4332] text-white border-[#1B4332]'
-                            : 'bg-white text-gray-700 border-stone-300 hover:bg-stone-50'
+                            : 'bg-white text-gray-700 border-gray-300'
                         }`}
                       >
                         {m}
@@ -1242,31 +1931,31 @@ export default function App() {
                 </div>
 
                 {metodoPago === 'Transferencia bancaria' && (
-                  <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
-                    <p className="text-[11px] text-emerald-900">
-                      Puedes anotar el número de referencia aquí o enviar la captura por WhatsApp al
-                      confirmar tu pedido.
+                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2">
+                    <p className="text-[11px] text-amber-900">
+                      Anota el número de referencia o envía la captura a nuestro WhatsApp (
+                      {TELEFONO_VISIBLE}) al confirmar.
                     </p>
                     <input
                       type="text"
                       value={referenciaPago}
                       onChange={(e) => setReferenciaPago(e.target.value)}
-                      placeholder="N° de referencia de transferencia (opcional)"
-                      className="w-full px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-white focus:outline-none focus:ring-2 focus:ring-[#1B4332]"
+                      placeholder="N° de referencia bancaria (opcional)"
+                      className="w-full px-3 py-2 text-xs rounded-lg border border-amber-300 bg-white"
                     />
                   </div>
                 )}
 
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    Indicaciones adicionales (opcional)
+                  <label className="block text-xs font-bold text-gray-700 mb-1">
+                    Indicaciones de entrega (opcional)
                   </label>
                   <input
                     type="text"
                     value={notas}
                     onChange={(e) => setNotas(e.target.value)}
-                    placeholder="Ej. Sin cebolla, tocar el portón blanco"
-                    className="w-full px-3 py-2 text-sm rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-[#1B4332]"
+                    placeholder="Ej. Llamar al llegar al portón"
+                    className="w-full px-3.5 py-2 text-sm rounded-xl border border-gray-300"
                   />
                 </div>
               </div>
@@ -1274,16 +1963,16 @@ export default function App() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-3.5 rounded-xl bg-[#8B261D] hover:bg-[#731F17] text-white font-bold text-sm shadow-md transition disabled:opacity-60"
+                className="w-full py-3.5 rounded-full bg-[#8B261D] hover:bg-[#731F17] text-white font-extrabold text-sm shadow-md transition disabled:opacity-60"
               >
-                {submitting ? 'Enviando a caja...' : `Enviar pedido · ${formatL(total)}`}
+                {submitting ? 'Enviando pedido...' : `Confirmar pedido · ${formatL2(total)}`}
               </button>
             </form>
           </div>
         </div>
       )}
 
-      {/* Connection Config Modal */}
+      {/* ==================== CONNECTION MODAL ==================== */}
       {showConfig && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div className="bg-white w-full max-w-md rounded-2xl p-5 shadow-2xl space-y-4">
@@ -1298,20 +1987,17 @@ export default function App() {
               </h3>
               <button
                 onClick={() => setShowConfig(false)}
-                className="p-1.5 rounded-full hover:bg-stone-100 text-gray-500"
+                className="p-1.5 rounded-full hover:bg-gray-100 text-gray-500"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-
-            <p className="text-xs text-gray-600 leading-relaxed">
-              Si entraste escaneando el código QR del sistema, esto ya queda conectado
-              automáticamente. También puedes pegar aquí tu enlace de Firebase Realtime Database
-              para pruebas manuales.
+            <p className="text-xs text-gray-600">
+              Si entraste escaneando el código QR del sistema, esto ya está conectado
+              automáticamente.
             </p>
-
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">
+              <label className="block text-xs font-bold text-gray-700 mb-1">
                 Enlace de Firebase Realtime Database
               </label>
               <input
@@ -1319,22 +2005,21 @@ export default function App() {
                 value={tempFbUrl}
                 onChange={(e) => setTempFbUrl(e.target.value)}
                 placeholder="https://arte-y-pizza-xxxxx-default-rtdb.firebaseio.com"
-                className="w-full px-3 py-2 text-xs rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-[#1B4332]"
+                className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300"
               />
             </div>
-
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex justify-end gap-2">
               <button
                 onClick={() => setShowConfig(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-gray-600 hover:bg-stone-100"
+                className="px-4 py-2 rounded-xl text-xs font-bold text-gray-600 hover:bg-gray-100"
               >
                 Cerrar
               </button>
               <button
                 onClick={saveConfig}
-                className="px-4 py-2 rounded-xl bg-[#1B4332] text-white text-xs font-semibold hover:bg-[#143326]"
+                className="px-4 py-2 rounded-xl bg-[#1B4332] text-white text-xs font-bold"
               >
-                Guardar conexión
+                Guardar
               </button>
             </div>
           </div>
