@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   Search,
   Plus,
@@ -12,7 +12,6 @@ import {
   X,
   MessageCircle,
   Calendar,
-  Users,
   Building2,
   PartyPopper,
   AlertCircle,
@@ -25,18 +24,25 @@ import {
   FileText,
   Star,
   ChevronLeft,
+  ChevronRight,
   ShoppingBag,
   Sparkles,
   Tag,
+  Trash2,
+  RotateCcw,
+  Store,
+  Briefcase,
+  GraduationCap,
 } from 'lucide-react';
 
+const DEFAULT_FIREBASE_URL = 'https://arte-y-pizza-default-rtdb.firebaseio.com';
 const WHATSAPP_TIENDA = '50495800389';
 const TELEFONO_VISIBLE = '+504 9580-0389';
 const LS_ORDERS_KEY = 'arte_y_pizza_pedidos_online_v2';
 const LS_MY_IDS_KEY = 'arte_y_pizza_mis_pedidos_ids';
-const LS_CATALOGO_KEY = 'arte_y_pizza_catalogo_v2';
+const LS_CATALOGO_KEY = 'arte_y_pizza_catalogo_v3';
 const LS_FB_KEY = 'arte_y_pizza_firebase_url';
-const CHANNEL_NAME = 'arte_y_pizza_sync_v2';
+const CHANNEL_NAME = 'arte_y_pizza_sync_v3';
 
 const DEFAULT_CATALOGO = [
   {
@@ -50,6 +56,7 @@ const DEFAULT_CATALOGO = [
     masVendido: true,
     descuentoPct: 25,
     disponible: true,
+    oculto: false,
     esCombo: true,
     precios: { Único: 310 },
     especialidades: [
@@ -70,6 +77,7 @@ const DEFAULT_CATALOGO = [
     masVendido: true,
     descuentoPct: 20,
     disponible: true,
+    oculto: false,
     esCombo: true,
     precios: { Único: 450 },
     especialidades: [
@@ -89,6 +97,7 @@ const DEFAULT_CATALOGO = [
     masVendido: true,
     descuentoPct: 0,
     disponible: true,
+    oculto: false,
     esCombo: false,
     precios: { '8"': 165, '10"': 235, '12"': 315 },
   },
@@ -103,6 +112,7 @@ const DEFAULT_CATALOGO = [
     masVendido: false,
     descuentoPct: 15,
     disponible: true,
+    oculto: false,
     esCombo: false,
     precios: { '8"': 145, '10"': 210, '12"': 285 },
   },
@@ -117,6 +127,7 @@ const DEFAULT_CATALOGO = [
     masVendido: true,
     descuentoPct: 0,
     disponible: true,
+    oculto: false,
     esCombo: false,
     precios: { '8"': 185, '10"': 265, '12"': 350 },
   },
@@ -131,6 +142,7 @@ const DEFAULT_CATALOGO = [
     masVendido: false,
     descuentoPct: 10,
     disponible: true,
+    oculto: false,
     esCombo: false,
     precios: { '8"': 175, '10"': 250, '12"': 330 },
   },
@@ -145,6 +157,7 @@ const DEFAULT_CATALOGO = [
     masVendido: false,
     descuentoPct: 0,
     disponible: true,
+    oculto: false,
     esCombo: false,
     precios: { '8"': 170, '10"': 245, '12"': 325 },
   },
@@ -159,6 +172,7 @@ const DEFAULT_CATALOGO = [
     masVendido: false,
     descuentoPct: 0,
     disponible: true,
+    oculto: false,
     esCombo: false,
     precios: { '8"': 155, '10"': 220, '12"': 295 },
   },
@@ -168,37 +182,41 @@ const CATEGORIAS = ['Todas', 'Promos', 'Combos', 'Pizzas clásicas', 'Especiales
 
 const TIPOS_GRANDE = [
   {
-    id: 'Escuela',
-    titulo: 'Escuelas y colegios',
-    desc: 'Raciones saludables empacadas individualmente pieza por pieza para recreos y actividades.',
+    id: 'Centro educativo',
+    canal: 'Centro educativo crédito',
+    titulo: 'Centros educativos',
+    desc: 'Escuelas, colegios y universidades: raciones saludables empacadas individualmente pieza por pieza.',
     precioUnidad: 145,
     unidad: 'porciones/cajas',
-    icon: Users,
+    icon: GraduationCap,
+  },
+  {
+    id: 'Empresa',
+    canal: 'Empresa',
+    titulo: 'Empresas y oficinas',
+    desc: 'Almuerzos corporativos, capacitaciones y reuniones con facturación con RTN y entrega puntual.',
+    precioUnidad: 225,
+    unidad: 'pizzas estimadas',
+    icon: Briefcase,
   },
   {
     id: 'Evento en vivo',
+    canal: 'Evento en vivo',
     titulo: 'Eventos en vivo',
-    desc: 'Preparamos pizzas recién horneadas frente a tus invitados en bodas y celebraciones.',
+    desc: 'Preparamos pizzas recién horneadas frente a tus invitados en bodas, cumpleaños y celebraciones.',
     precioUnidad: 240,
     unidad: 'pizzas estimadas',
     icon: PartyPopper,
   },
   {
     id: 'Mayorista',
+    canal: 'Mayorista',
     titulo: 'Mayoristas y puntos de venta',
     desc: 'Lotes de pizzas precocinadas y congeladas (programación con 3 días de anticipación).',
     precioUnidad: 455,
     unidad: 'cajas',
     icon: Building2,
   },
-];
-
-const PASOS_ESTADO = [
-  { key: 'recibido', label: 'Recibido', icon: ShoppingBag },
-  { key: 'por_revisar', label: 'En revisión', icon: ClipboardCheck },
-  { key: 'en_cocina', label: 'En cocina', icon: ChefHat },
-  { key: 'en_camino', label: 'En camino', icon: Truck },
-  { key: 'entregado', label: 'Entregado', icon: CheckCircle2 },
 ];
 
 function cleanDbUrl(url) {
@@ -238,8 +256,8 @@ function getStepIndex(estado) {
     case 'por_revisar':
       return 1;
     case 'en_cocina':
-    case 'listo':
       return 2;
+    case 'listo':
     case 'en_camino':
       return 3;
     case 'entregado':
@@ -275,7 +293,6 @@ function ProductImage({ src, alt, className = '' }) {
 }
 
 export default function App() {
-  // Views: 'menu' | 'grandes' | 'mis_pedidos'
   const [view, setView] = useState('menu');
   const [catalogo, setCatalogo] = useState(() => {
     try {
@@ -285,23 +302,29 @@ export default function App() {
     return DEFAULT_CATALOGO;
   });
 
-  // Search & PedidosYa-style filters
+  const popularScrollRef = useRef(null);
+  const promosScrollRef = useRef(null);
+
+  const scrollCarousel = (ref, dir) => {
+    if (!ref.current) return;
+    ref.current.scrollBy({ left: dir * 240, behavior: 'smooth' });
+  };
+
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [quickFilter, setQuickFilter] = useState('todos'); // 'todos' | 'descuentos' | 'mas_vendidos' | 'precio_bajo'
+  const [quickFilter, setQuickFilter] = useState('todos');
   const [activeCategory, setActiveCategory] = useState('Todas');
 
-  // Product detail modal (like PedidosYa item view)
   const [detailItem, setDetailItem] = useState(null);
   const [detailOption, setDetailOption] = useState('');
   const [detailQty, setDetailQty] = useState(1);
   const [detailNota, setDetailNota] = useState('');
 
-  // Cart: array of { key, itemId, nombre, tamano, precio, precioOriginal, cantidad, nota, imagen }
   const [cart, setCart] = useState([]);
   const [showCheckout, setShowCheckout] = useState(false);
+  const [confirmedOrder, setConfirmedOrder] = useState(null);
 
-  // Checkout form
+  const [modalidadEntrega, setModalidadEntrega] = useState('domicilio');
   const [cliente, setCliente] = useState('');
   const [telefono, setTelefono] = useState('');
   const [direccion, setDireccion] = useState('');
@@ -312,19 +335,21 @@ export default function App() {
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // Large order form
-  const [tipoGrande, setTipoGrande] = useState('Escuela');
+  const [tipoGrande, setTipoGrande] = useState('Centro educativo');
   const [grandeNombre, setGrandeNombre] = useState('');
   const [grandeContacto, setGrandeContacto] = useState('');
   const [grandeTelefono, setGrandeTelefono] = useState('');
   const [grandeDireccion, setGrandeDireccion] = useState('');
   const [grandeFecha, setGrandeFecha] = useState('');
+  const [grandeHora, setGrandeHora] = useState('10:00');
   const [grandeCantidad, setGrandeCantidad] = useState('40');
   const [grandeTamano, setGrandeTamano] = useState('10"');
   const [grandeNotas, setGrandeNotas] = useState('');
   const [grandeError, setGrandeError] = useState('');
 
-  // Firebase sync
+  const [surveyDraft, setSurveyDraft] = useState({});
+
+  // Connected live to Firebase by default!
   const [fbUrl, setFbUrl] = useState(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -333,9 +358,10 @@ export default function App() {
         localStorage.setItem(LS_FB_KEY, fromParam);
         return fromParam;
       }
-      return cleanDbUrl(localStorage.getItem(LS_FB_KEY) || '');
+      const saved = cleanDbUrl(localStorage.getItem(LS_FB_KEY) || '');
+      return saved || DEFAULT_FIREBASE_URL;
     } catch {
-      return '';
+      return DEFAULT_FIREBASE_URL;
     }
   });
   const [showConfig, setShowConfig] = useState(false);
@@ -363,13 +389,25 @@ export default function App() {
     setTimeout(() => setToast(null), 3500);
   }, []);
 
-  // Poll Firebase for both orders & live menu/promos catalog
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        if (detailItem) setDetailItem(null);
+        else if (showCheckout) setShowCheckout(false);
+        else if (confirmedOrder) setConfirmedOrder(null);
+        else if (showConfig) setShowConfig(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [detailItem, showCheckout, confirmedOrder, showConfig]);
+
   const syncFromSource = useCallback(async () => {
     if (fbUrl) {
       try {
         const [resOrders, resCat] = await Promise.all([
           fetch(`${fbUrl}/pedidos_online.json`),
-          fetch(`${fbUrl}/catalogo_menu_v2.json`),
+          fetch(`${fbUrl}/catalogo_menu_v3.json`),
         ]);
 
         if (resOrders.ok) {
@@ -429,6 +467,11 @@ export default function App() {
     };
   }, [syncFromSource]);
 
+  const visibleCatalogo = useMemo(
+    () => catalogo.filter((i) => !i.oculto),
+    [catalogo]
+  );
+
   const myOrders = useMemo(
     () => allOnlineOrders.filter((o) => myOrderIds.includes(o.id)),
     [allOnlineOrders, myOrderIds]
@@ -439,7 +482,6 @@ export default function App() {
     [myOrders]
   );
 
-  // Open detail modal (PedidosYa style)
   const openProductDetail = (item) => {
     if (item.disponible === false) {
       showToast('Este producto está agotado temporalmente', 'warning');
@@ -455,7 +497,6 @@ export default function App() {
     }
   };
 
-  // Price of selected option in detail modal
   const detailPricing = useMemo(() => {
     if (!detailItem) return { original: 0, final: 0 };
     const base = detailItem.esCombo
@@ -469,7 +510,7 @@ export default function App() {
 
   const handleAddFromDetail = () => {
     if (!detailItem) return;
-    const tamanoLabel = detailItem.esCombo ? detailOption : detailOption;
+    const tamanoLabel = detailOption;
     const key = `${detailItem.id}__${tamanoLabel}`;
     setCart((prev) => {
       const existing = prev.find((c) => c.key === key);
@@ -511,6 +552,28 @@ export default function App() {
     );
   };
 
+  const handlePedirDeNuevo = (order) => {
+    const newItems = (order.items || []).map((it, idx) => {
+      const found = visibleCatalogo.find((c) => c.nombre === it.nombre);
+      return {
+        key: `repeat_${idx}_${it.nombre}__${it.tamano}`,
+        itemId: found?.id || `repeat_${idx}`,
+        nombre: it.nombre,
+        tamano: it.tamano,
+        precio: Number(it.precio || 0),
+        precioOriginal: Number(it.precio || 0),
+        cantidad: Number(it.cantidad || 1),
+        nota: '',
+        imagen: found?.imagen || '',
+      };
+    });
+    if (newItems.length === 0) return;
+    setCart(newItems);
+    setView('menu');
+    setShowCheckout(true);
+    showToast('Cargamos tu pedido anterior en el carrito');
+  };
+
   const totalUnidades = useMemo(
     () => cart.reduce((acc, i) => acc + i.cantidad, 0),
     [cart]
@@ -519,22 +582,29 @@ export default function App() {
     () => cart.reduce((acc, i) => acc + i.precio * i.cantidad, 0),
     [cart]
   );
+  const ahorroTotal = useMemo(
+    () =>
+      cart.reduce(
+        (acc, i) => acc + Math.max(0, (i.precioOriginal || i.precio) - i.precio) * i.cantidad,
+        0
+      ),
+    [cart]
+  );
   const isv = useMemo(() => +(subtotal * 0.15).toFixed(2), [subtotal]);
   const total = useMemo(() => +(subtotal + isv).toFixed(2), [subtotal, isv]);
 
-  // Filtered catalog lists
   const descuentosList = useMemo(
-    () => catalogo.filter((i) => i.disponible !== false && Number(i.descuentoPct) > 0),
-    [catalogo]
+    () => visibleCatalogo.filter((i) => i.disponible !== false && Number(i.descuentoPct) > 0),
+    [visibleCatalogo]
   );
 
   const masVendidosList = useMemo(
-    () => catalogo.filter((i) => i.disponible !== false && i.masVendido),
-    [catalogo]
+    () => visibleCatalogo.filter((i) => i.disponible !== false && i.masVendido),
+    [visibleCatalogo]
   );
 
   const filteredCatalogo = useMemo(() => {
-    let list = [...catalogo];
+    let list = [...visibleCatalogo];
     if (searchQuery.trim()) {
       const q = searchQuery.trim().toLowerCase();
       list = list.filter(
@@ -559,7 +629,7 @@ export default function App() {
       );
     }
     return list;
-  }, [catalogo, searchQuery, activeCategory, quickFilter]);
+  }, [visibleCatalogo, searchQuery, activeCategory, quickFilter]);
 
   const pushOrder = async (orderObj) => {
     let currentLocal = [];
@@ -606,8 +676,13 @@ export default function App() {
 
   const handleEnviarPedidoAhora = async (e) => {
     e.preventDefault();
-    if (!cliente.trim() || !telefono.trim() || !direccion.trim()) {
-      setFormError('Completa tu nombre, teléfono y dirección de entrega.');
+    const esRecoger = modalidadEntrega === 'recoger';
+    if (!cliente.trim() || !telefono.trim() || (!esRecoger && !direccion.trim())) {
+      setFormError(
+        esRecoger
+          ? 'Completa tu nombre y teléfono para avisarte cuando esté listo.'
+          : 'Completa tu nombre, teléfono y dirección de entrega.'
+      );
       return;
     }
     if (cart.length === 0) {
@@ -628,10 +703,12 @@ export default function App() {
     const orderObj = {
       id,
       tipoSolicitud: 'normal',
+      esProgramado: false,
+      modalidadEntrega,
       canal: 'Particular',
       cliente: cliente.trim(),
       telefono: telefono.trim(),
-      direccion: direccion.trim(),
+      direccion: esRecoger ? 'Recoger en local (Arte y Pizza)' : direccion.trim(),
       rtn: rtn.trim(),
       metodoPago,
       referenciaPago: metodoPago === 'Transferencia bancaria' ? referenciaPago.trim() : '',
@@ -657,8 +734,7 @@ export default function App() {
     setShowCheckout(false);
     setNotas('');
     setReferenciaPago('');
-    setView('mis_pedidos');
-    showToast(`¡Pedido ${id} enviado directo a Caja!`);
+    setConfirmedOrder(orderObj);
   };
 
   const grandeConfig = useMemo(
@@ -684,25 +760,31 @@ export default function App() {
 
     const id = `WEB-${Math.floor(100 + Math.random() * 899)}`;
     const now = new Date();
-    const notaEscuela = tipoGrande === 'Escuela' ? 'Empaque individual pieza por pieza | ' : '';
+    const notaCentro =
+      tipoGrande === 'Centro educativo' ? 'Empaque individual pieza por pieza | ' : '';
     const orderObj = {
       id,
       tipoSolicitud: 'grande',
-      canal: tipoGrande === 'Escuela' ? 'Escuela crédito' : tipoGrande,
+      esProgramado: true,
+      modalidadEntrega: 'domicilio',
+      canal: grandeConfig.canal,
       cliente: grandeNombre.trim(),
       contacto: grandeContacto.trim(),
       telefono: grandeTelefono.trim(),
       direccion: grandeDireccion.trim(),
       fechaProgramada: grandeFecha,
+      horaProgramada: grandeHora || '10:00',
       metodoPago:
         tipoGrande === 'Mayorista'
           ? 'Crédito (2-6 semanas)'
-          : tipoGrande === 'Escuela'
+          : tipoGrande === 'Centro educativo'
           ? 'Crédito (1 semana)'
+          : tipoGrande === 'Empresa'
+          ? 'Transferencia bancaria'
           : 'Anticipo 50% + Saldo',
-      notas: `${notaEscuela}${grandeNotas.trim()}${
+      notas: `${notaCentro}${grandeNotas.trim()}${
         grandeContacto.trim() ? ` | Contacto: ${grandeContacto.trim()}` : ''
-      } | Fecha entrega: ${grandeFecha}`.trim(),
+      } | Programado: ${grandeFecha} ${grandeHora || ''}`.trim(),
       items: [
         {
           nombre: `Pedido especial (${grandeConfig.titulo})`,
@@ -723,28 +805,77 @@ export default function App() {
     await pushOrder(orderObj);
     setSubmitting(false);
     setGrandeNotas('');
-    setView('mis_pedidos');
-    showToast(`¡Solicitud ${id} enviada a Arte y Pizza!`);
+    setConfirmedOrder(orderObj);
+  };
+
+  const handleEnviarEncuesta = async (order) => {
+    const draft = surveyDraft[order.id] || {};
+    const estrellas = draft.estrellas || 0;
+    if (estrellas < 1) {
+      showToast('Selecciona de 1 a 5 estrellas antes de enviar', 'warning');
+      return;
+    }
+    const comentario = (draft.comentario || '').trim();
+    const encuesta = {
+      orderId: order.id,
+      numeroInterno: order.numeroInterno || '',
+      cliente: order.cliente,
+      estrellas,
+      comentario,
+      fecha: new Date().toLocaleDateString('es-HN'),
+      hora: new Date().toLocaleTimeString('es-HN', { hour: '2-digit', minute: '2-digit' }),
+      creadoEn: Date.now(),
+    };
+
+    const updated = allOnlineOrders.map((o) =>
+      o.id === order.id ? { ...o, calificacion: estrellas, comentarioPosventa: comentario } : o
+    );
+    setAllOnlineOrders(updated);
+    try {
+      localStorage.setItem(LS_ORDERS_KEY, JSON.stringify(updated));
+    } catch {}
+
+    if (fbUrl) {
+      try {
+        await Promise.all([
+          fetch(`${fbUrl}/pedidos_online/${order.id}.json`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ calificacion: estrellas, comentarioPosventa: comentario }),
+          }),
+          fetch(`${fbUrl}/encuestas_v3/${order.id}.json`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(encuesta),
+          }),
+        ]);
+      } catch {}
+    }
+
+    showToast('¡Gracias por tu calificación! Nos ayuda a mejorar.');
   };
 
   const saveConfig = () => {
-    const cleaned = cleanDbUrl(tempFbUrl);
+    const cleaned = cleanDbUrl(tempFbUrl) || DEFAULT_FIREBASE_URL;
     setFbUrl(cleaned);
     try {
-      if (cleaned) localStorage.setItem(LS_FB_KEY, cleaned);
-      else localStorage.removeItem(LS_FB_KEY);
+      localStorage.setItem(LS_FB_KEY, cleaned);
     } catch {}
     setShowConfig(false);
-    showToast(cleaned ? 'Conexión en vivo guardada' : 'Modo local activado');
+    showToast('Conexión en vivo actualizada');
   };
 
   const buildWhatsappUrl = (order) => {
     const detalle = (order.items || [])
       .map((i) => `• ${i.cantidad}x ${i.nombre} (${i.tamano})`)
       .join('\n');
+    const entregaTxt =
+      order.modalidadEntrega === 'recoger'
+        ? 'Recoger en local'
+        : `Entrega: ${order.direccion}`;
     const msg = `Hola Arte y Pizza 🍕\nAcabo de enviar mi pedido *${order.id}*:\n${detalle}\nTotal: *${formatL2(
       order.total
-    )}*\nNombre: ${order.cliente}\nDirección: ${order.direccion}\nPago: ${order.metodoPago}${
+    )}*\nNombre: ${order.cliente}\n${entregaTxt}\nPago: ${order.metodoPago}${
       order.referenciaPago ? ` (Ref: ${order.referenciaPago})` : ''
     }\n\nEnvío mi confirmación / comprobante por aquí.`;
     return `https://wa.me/${WHATSAPP_TIENDA}?text=${encodeURIComponent(msg)}`;
@@ -755,7 +886,6 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-white text-gray-900 pb-28">
-      {/* Toast */}
       {toast && (
         <div
           className={`fixed bottom-24 right-4 z-50 px-4 py-3 rounded-2xl shadow-xl text-xs sm:text-sm font-semibold flex items-center gap-2 ${
@@ -767,7 +897,7 @@ export default function App() {
         </div>
       )}
 
-      {/* PedidosYa-style Sticky Top Header */}
+      {/* Sticky Header */}
       <header className="sticky top-0 z-30 bg-white border-b border-gray-100">
         <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -789,8 +919,9 @@ export default function App() {
               <h1 className="font-extrabold text-base text-gray-900 leading-tight truncate">
                 Arte y Pizza
               </h1>
-              <p className="text-[11px] text-gray-500 truncate">
-                Tegucigalpa · Masa artesanal 48 h
+              <p className="text-[11px] text-gray-500 flex items-center gap-1.5 truncate">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                <span>Abierto · Entrega aprox. 25–35 min</span>
               </p>
             </div>
           </div>
@@ -801,7 +932,9 @@ export default function App() {
                 onClick={() => setShowSearch((s) => !s)}
                 aria-label="Buscar en el menú"
                 className={`w-9 h-9 rounded-full flex items-center justify-center transition ${
-                  showSearch ? 'bg-[#1B4332] text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                  showSearch
+                    ? 'bg-[#1B4332] text-white'
+                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                 }`}
               >
                 <Search className="w-4 h-4" />
@@ -830,7 +963,7 @@ export default function App() {
                 setTempFbUrl(fbUrl);
                 setShowConfig(true);
               }}
-              title="Conexión en vivo"
+              title="Estado de conexión en vivo"
               className="w-9 h-9 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600 flex items-center justify-center relative"
             >
               <Settings className="w-4 h-4" />
@@ -843,7 +976,6 @@ export default function App() {
           </div>
         </div>
 
-        {/* Search Input Bar */}
         {view === 'menu' && showSearch && (
           <div className="max-w-2xl mx-auto px-4 pb-3">
             <div className="relative">
@@ -868,7 +1000,6 @@ export default function App() {
           </div>
         )}
 
-        {/* Quick Filter Pills (PedidosYa style: Descuentos, Más vendidos, Precio más bajo, Pedidos grandes) */}
         {view === 'menu' && (
           <div className="max-w-2xl mx-auto px-4 pb-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar">
             {[
@@ -901,7 +1032,6 @@ export default function App() {
           </div>
         )}
 
-        {/* Category Underline Tabs (PedidosYa style) */}
         {view === 'menu' && (
           <div className="max-w-2xl mx-auto px-4 flex items-center gap-5 overflow-x-auto no-scrollbar border-t border-gray-100">
             {CATEGORIAS.map((cat) => {
@@ -924,12 +1054,9 @@ export default function App() {
         )}
       </header>
 
-      {/* ==================== MAIN CONTENT ==================== */}
       <main className="max-w-2xl mx-auto px-4 pt-4">
-        {/* VIEW 1: MENU ESTILO PEDIDOSYA */}
         {view === 'menu' && (
           <div className="space-y-6">
-            {/* Brand Strip */}
             {!searchQuery && activeCategory === 'Todas' && quickFilter === 'todos' && (
               <>
                 <div className="rounded-2xl bg-[#F8F6F2] border border-stone-200 p-3.5 flex items-center gap-3.5">
@@ -939,12 +1066,14 @@ export default function App() {
                     className="w-14 h-14 rounded-2xl object-contain bg-white p-1 border border-stone-200 shrink-0"
                   />
                   <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="inline-flex items-center gap-1 text-xs font-extrabold text-gray-900">
                         <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
                         4.9
                       </span>
-                      <span className="text-xs text-gray-500">· Horno encendido · Envío rápido</span>
+                      <span className="text-xs text-gray-500">
+                        · Masa artesanal 48 h · Envío o recoger en local
+                      </span>
                     </div>
                     <p className="text-xs text-gray-600 mt-0.5 italic">
                       "El secreto del arte está en tu paladar"
@@ -952,13 +1081,36 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Carousel 1: Encontramos lo que buscas (Soft gray container like a12.jpeg) */}
                 {masVendidosList.length > 0 && (
-                  <section className="bg-[#EDEDED] rounded-3xl p-4 space-y-3">
-                    <h2 className="text-lg font-extrabold text-gray-900">
-                      Encontramos lo que buscas
-                    </h2>
-                    <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+                  <section className="bg-[#EDEDED] rounded-3xl p-4 space-y-3 relative">
+                    <div className="flex items-center justify-between">
+                      <h2 className="text-lg font-extrabold text-gray-900">
+                        Encontramos lo que buscas
+                      </h2>
+                      <div className="hidden sm:flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => scrollCarousel(popularScrollRef, -1)}
+                          aria-label="Anterior"
+                          className="w-8 h-8 rounded-full bg-white hover:bg-gray-50 shadow-xs flex items-center justify-center text-gray-700"
+                        >
+                          <ChevronLeft className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => scrollCarousel(popularScrollRef, 1)}
+                          aria-label="Siguiente"
+                          className="w-8 h-8 rounded-full bg-white hover:bg-gray-50 shadow-xs flex items-center justify-center text-gray-700"
+                        >
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div
+                      ref={popularScrollRef}
+                      className="flex gap-3 overflow-x-auto no-scrollbar pb-1 scroll-smooth"
+                    >
                       {masVendidosList.map((item) => {
                         const basePrice = precioBaseMinimo(item);
                         const finalPrice = precioConDescuento(basePrice, item.descuentoPct);
@@ -1015,19 +1167,39 @@ export default function App() {
                   </section>
                 )}
 
-                {/* Carousel 2: Los mejores descuentos (like a12.jpeg) */}
                 {descuentosList.length > 0 && (
                   <section className="space-y-3">
                     <div className="flex items-center justify-between">
-                      <h2 className="text-lg font-extrabold text-gray-900">
-                        Los mejores descuentos
-                      </h2>
-                      <span className="text-xs font-bold text-[#8B261D] flex items-center gap-1">
-                        <Tag className="w-3.5 h-3.5" />
-                        Promos activas
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <h2 className="text-lg font-extrabold text-gray-900">
+                          Los mejores descuentos
+                        </h2>
+                        <Tag className="w-4 h-4 text-[#8B261D]" />
+                      </div>
+                      <div className="hidden sm:flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => scrollCarousel(promosScrollRef, -1)}
+                          aria-label="Anterior"
+                          className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-700"
+                        >
+                          <ChevronLeft className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => scrollCarousel(promosScrollRef, 1)}
+                          aria-label="Siguiente"
+                          className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-700"
+                        >
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
-                    <div className="flex gap-3 overflow-x-auto no-scrollbar pb-1">
+
+                    <div
+                      ref={promosScrollRef}
+                      className="flex gap-3 overflow-x-auto no-scrollbar pb-1 scroll-smooth"
+                    >
                       {descuentosList.map((item) => {
                         const basePrice = precioBaseMinimo(item);
                         const finalPrice = precioConDescuento(basePrice, item.descuentoPct);
@@ -1082,7 +1254,6 @@ export default function App() {
               </>
             )}
 
-            {/* Vertical Product List (PedidosYa style like 123.jpeg) */}
             <section className="space-y-2">
               <h2 className="text-lg font-extrabold text-gray-900 pb-1">
                 {activeCategory === 'Todas' ? 'Todo el menú' : activeCategory}
@@ -1135,7 +1306,11 @@ export default function App() {
                               </span>
                             )}
                             <span className="text-sm sm:text-base font-extrabold text-gray-900">
-                              {!item.esCombo && <span className="text-[11px] font-normal text-gray-500 mr-1">Desde</span>}
+                              {!item.esCombo && (
+                                <span className="text-[11px] font-normal text-gray-500 mr-1">
+                                  Desde
+                                </span>
+                              )}
                               {formatL(finalPrice)}
                             </span>
                             {Number(item.descuentoPct) > 0 && (
@@ -1186,14 +1361,14 @@ export default function App() {
           <div className="space-y-4">
             <div className="bg-[#F8F6F2] border border-stone-200 rounded-2xl p-4">
               <h2 className="font-extrabold text-gray-900 text-base">
-                Pedidos para escuelas, eventos y mayoristas
+                Pedidos programados y grandes
               </h2>
               <p className="text-xs text-gray-600 mt-0.5">
-                Selecciona el tipo de solicitud y nuestro equipo de ventas te confirmará horario y
-                entrega.
+                Para centros educativos, empresas, eventos en vivo y mayoristas. Elige fecha y hora
+                para programarlo con anticipación.
               </p>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mt-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mt-4">
                 {TIPOS_GRANDE.map((item) => {
                   const Icon = item.icon;
                   const active = tipoGrande === item.id;
@@ -1252,7 +1427,7 @@ export default function App() {
                     type="text"
                     value={grandeNombre}
                     onChange={(e) => setGrandeNombre(e.target.value)}
-                    placeholder="Ej. Escuela Bilingüe del Valle"
+                    placeholder="Ej. Instituto Del Valle / Empresa XYZ"
                     className="w-full px-3 py-2.5 text-sm rounded-xl border border-gray-300"
                   />
                 </div>
@@ -1280,16 +1455,29 @@ export default function App() {
                     className="w-full px-3 py-2.5 text-sm rounded-xl border border-gray-300"
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-gray-700 mb-1">
-                    Fecha requerida de entrega *
-                  </label>
-                  <input
-                    type="date"
-                    value={grandeFecha}
-                    onChange={(e) => setGrandeFecha(e.target.value)}
-                    className="w-full px-3 py-2.5 text-sm rounded-xl border border-gray-300"
-                  />
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      Fecha entrega *
+                    </label>
+                    <input
+                      type="date"
+                      value={grandeFecha}
+                      onChange={(e) => setGrandeFecha(e.target.value)}
+                      className="w-full px-2.5 py-2.5 text-xs rounded-xl border border-gray-300"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      Hora aprox.
+                    </label>
+                    <input
+                      type="time"
+                      value={grandeHora}
+                      onChange={(e) => setGrandeHora(e.target.value)}
+                      className="w-full px-2.5 py-2.5 text-xs rounded-xl border border-gray-300"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -1338,13 +1526,13 @@ export default function App() {
 
               <div>
                 <label className="block text-xs font-semibold text-gray-700 mb-1">
-                  Detalles especiales (sabores, horario, temática)
+                  Detalles especiales (sabores, empaque, temática)
                 </label>
                 <textarea
                   rows="2"
                   value={grandeNotas}
                   onChange={(e) => setGrandeNotas(e.target.value)}
-                  placeholder="Ej. Mitad pepperoni, mitad saludable; entrega a las 9:30 AM."
+                  placeholder="Ej. Mitad pepperoni, mitad saludable; factura con RTN."
                   className="w-full px-3 py-2 text-sm rounded-xl border border-gray-300"
                 />
               </div>
@@ -1368,13 +1556,13 @@ export default function App() {
                 className="w-full py-3.5 rounded-full bg-[#8B261D] hover:bg-[#731F17] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md transition disabled:opacity-60"
               >
                 <Calendar className="w-4 h-4" />
-                {submitting ? 'Enviando...' : 'Enviar solicitud de pedido grande'}
+                {submitting ? 'Enviando...' : 'Programar pedido grande'}
               </button>
             </form>
           </div>
         )}
 
-        {/* VIEW 3: MIS PEDIDOS (SEGUIMIENTO EN VIVO) */}
+        {/* VIEW 3: MIS PEDIDOS */}
         {view === 'mis_pedidos' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
@@ -1421,6 +1609,19 @@ export default function App() {
                 const stepIdx = getStepIndex(order.estado);
                 const isCancelled = order.estado === 'cancelado';
                 const isCorrection = order.estado === 'correccion';
+                const esRecoger = order.modalidadEntrega === 'recoger';
+                const pasos = [
+                  { key: 'recibido', label: 'Recibido', icon: ShoppingBag },
+                  { key: 'por_revisar', label: 'En revisión', icon: ClipboardCheck },
+                  { key: 'en_cocina', label: 'En cocina', icon: ChefHat },
+                  {
+                    key: 'en_camino',
+                    label: esRecoger ? 'Listo recoger' : 'En camino',
+                    icon: esRecoger ? Store : Truck,
+                  },
+                  { key: 'entregado', label: 'Entregado', icon: CheckCircle2 },
+                ];
+                const draft = surveyDraft[order.id] || { estrellas: 0, comentario: '' };
 
                 return (
                   <div
@@ -1429,7 +1630,7 @@ export default function App() {
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2 border-b border-gray-100 pb-3">
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-extrabold text-base text-gray-900">
                             Pedido {order.id}
                           </span>
@@ -1438,9 +1639,15 @@ export default function App() {
                               Orden #{order.numeroInterno}
                             </span>
                           )}
+                          {order.esProgramado && (
+                            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-800">
+                              Programado {order.fechaProgramada}
+                            </span>
+                          )}
                         </div>
                         <p className="text-xs text-gray-500 mt-0.5">
-                          {order.fecha} · {order.hora} · {order.canal}
+                          {order.fecha} · {order.hora} ·{' '}
+                          {esRecoger ? 'Recoger en local' : order.canal}
                         </p>
                       </div>
                       <div className="text-right">
@@ -1452,9 +1659,14 @@ export default function App() {
                     </div>
 
                     {isCancelled ? (
-                      <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-xs font-medium flex items-center gap-2">
-                        <AlertCircle className="w-4 h-4 shrink-0" />
-                        Este pedido fue cancelado por caja. Puedes realizar uno nuevo cuando gustes.
+                      <div className="p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-xs font-medium flex items-start gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                        <div>
+                          <span className="font-bold block">Pedido cancelado</span>
+                          {order.motivoCancelacion
+                            ? `Motivo: ${order.motivoCancelacion}.`
+                            : 'Puedes realizar uno nuevo cuando gustes.'}
+                        </div>
                       </div>
                     ) : isCorrection ? (
                       <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-medium flex items-start gap-2">
@@ -1468,7 +1680,7 @@ export default function App() {
                     ) : (
                       <div className="py-1">
                         <div className="grid grid-cols-5 gap-1">
-                          {PASOS_ESTADO.map((paso, idx) => {
+                          {pasos.map((paso, idx) => {
                             const Icon = paso.icon;
                             const done = idx <= stepIdx;
                             const current = idx === stepIdx;
@@ -1494,9 +1706,14 @@ export default function App() {
                             );
                           })}
                         </div>
-                        {order.motorista && order.estado === 'en_camino' && (
+                        {order.motorista && order.estado === 'en_camino' && !esRecoger && (
                           <p className="mt-3 text-center text-xs font-bold text-[#1B4332] bg-emerald-50 py-2 px-3 rounded-xl">
                             Tu repartidor asignado es: {order.motorista}
+                          </p>
+                        )}
+                        {esRecoger && order.estado === 'listo' && (
+                          <p className="mt-3 text-center text-xs font-bold text-[#1B4332] bg-emerald-50 py-2 px-3 rounded-xl">
+                            ¡Tu pedido está listo! Ya puedes pasar a recogerlo en el local.
                           </p>
                         )}
                       </div>
@@ -1512,20 +1729,115 @@ export default function App() {
                         </div>
                       ))}
                       <div className="pt-1.5 mt-1.5 border-t border-gray-200 flex justify-between text-[11px] text-gray-500">
-                        <span>Entrega: {order.direccion}</span>
+                        <span>
+                          {esRecoger ? 'Modalidad: Recoger en local' : `Entrega: ${order.direccion}`}
+                        </span>
                         <span>Incluye 15% ISV</span>
                       </div>
                     </div>
 
-                    <a
-                      href={buildWhatsappUrl(order)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full py-3 px-4 rounded-full bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-bold flex items-center justify-center gap-2 transition"
-                    >
-                      <MessageCircle className="w-4 h-4" />
-                      Enviar comprobante por WhatsApp ({TELEFONO_VISIBLE})
-                    </a>
+                    {order.estado === 'entregado' && (
+                      <div className="p-4 rounded-2xl bg-[#F8F6F2] border border-stone-200 space-y-2.5">
+                        {order.calificacion ? (
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <span className="text-xs font-bold text-[#1B4332] block">
+                                ¡Gracias por calificarnos!
+                              </span>
+                              {order.comentarioPosventa && (
+                                <span className="text-xs text-gray-600 italic">
+                                  "{order.comentarioPosventa}"
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-0.5">
+                              {[1, 2, 3, 4, 5].map((n) => (
+                                <Star
+                                  key={n}
+                                  className={`w-4 h-4 ${
+                                    n <= order.calificacion
+                                      ? 'fill-amber-400 text-amber-400'
+                                      : 'text-gray-300'
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="text-xs font-extrabold text-gray-900">
+                              ¿Llegó caliente y a tiempo? Califica tu pedido:
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              {[1, 2, 3, 4, 5].map((n) => (
+                                <button
+                                  key={n}
+                                  type="button"
+                                  onClick={() =>
+                                    setSurveyDraft((prev) => ({
+                                      ...prev,
+                                      [order.id]: { ...draft, estrellas: n },
+                                    }))
+                                  }
+                                  className="p-1"
+                                >
+                                  <Star
+                                    className={`w-6 h-6 transition ${
+                                      n <= (draft.estrellas || 0)
+                                        ? 'fill-amber-400 text-amber-400 scale-110'
+                                        : 'text-gray-300 hover:text-amber-300'
+                                    }`}
+                                  />
+                                </button>
+                              ))}
+                            </div>
+                            <div className="flex gap-2">
+                              <input
+                                type="text"
+                                value={draft.comentario || ''}
+                                onChange={(e) =>
+                                  setSurveyDraft((prev) => ({
+                                    ...prev,
+                                    [order.id]: { ...draft, comentario: e.target.value },
+                                  }))
+                                }
+                                placeholder="Comentario breve (opcional)"
+                                className="flex-1 px-3 py-2 text-xs rounded-xl border border-stone-300 bg-white"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleEnviarEncuesta(order)}
+                                className="px-3.5 py-2 rounded-xl bg-[#1B4332] text-white text-xs font-bold shrink-0"
+                              >
+                                Enviar
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap gap-2">
+                      {order.estado === 'entregado' && order.tipoSolicitud !== 'grande' && (
+                        <button
+                          type="button"
+                          onClick={() => handlePedirDeNuevo(order)}
+                          className="flex-1 py-2.5 px-4 rounded-full bg-[#8B261D] hover:bg-[#731F17] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          Pedir de nuevo
+                        </button>
+                      )}
+                      <a
+                        href={buildWhatsappUrl(order)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex-1 py-2.5 px-4 rounded-full bg-[#25D366] hover:bg-[#1ebe5d] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition"
+                      >
+                        <MessageCircle className="w-4 h-4" />
+                        WhatsApp ({TELEFONO_VISIBLE})
+                      </a>
+                    </div>
                   </div>
                 );
               })
@@ -1534,7 +1846,6 @@ export default function App() {
         )}
       </main>
 
-      {/* ==================== FLOATING CART BAR (PedidosYa style) ==================== */}
       {view === 'menu' && totalUnidades > 0 && !detailItem && (
         <div className="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-gray-200 shadow-2xl px-4 py-3">
           <div className="max-w-2xl mx-auto">
@@ -1555,13 +1866,17 @@ export default function App() {
         </div>
       )}
 
-      {/* ==================== PRODUCT DETAIL SHEET (Matches b12.jpeg) ==================== */}
+      {/* PRODUCT DETAIL SHEET (Backdrop click + Esc + X + Back) */}
       {detailItem && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center">
-          <div className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
-            {/* Scrollable Body */}
+        <div
+          onClick={() => setDetailItem(null)}
+          className="fixed inset-0 z-50 bg-black/55 flex items-end sm:items-center justify-center p-0 sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[94vh] flex flex-col overflow-hidden shadow-2xl"
+          >
             <div className="overflow-y-auto flex-1">
-              {/* Top Hero Image */}
               <div className="relative h-60 bg-gray-100">
                 <ProductImage
                   src={detailItem.imagen}
@@ -1570,9 +1885,17 @@ export default function App() {
                 />
                 <button
                   onClick={() => setDetailItem(null)}
-                  className="absolute top-4 left-4 w-10 h-10 rounded-full bg-white shadow-md flex items-center justify-center text-gray-900"
+                  aria-label="Volver"
+                  className="absolute top-4 left-4 w-10 h-10 rounded-full bg-white shadow-md flex items-center justify-center text-gray-900 hover:bg-gray-100"
                 >
                   <ChevronLeft className="w-5 h-5" />
+                </button>
+                <button
+                  onClick={() => setDetailItem(null)}
+                  aria-label="Cerrar"
+                  className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white shadow-md flex items-center justify-center text-gray-900 hover:bg-gray-100"
+                >
+                  <X className="w-5 h-5" />
                 </button>
                 <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/75 via-black/35 to-transparent px-5 py-3 text-white">
                   <div className="flex items-center gap-1.5 text-xs font-bold">
@@ -1584,7 +1907,6 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Info Section */}
               <div className="p-5 space-y-4">
                 <div>
                   <h2 className="text-xl font-extrabold text-gray-900">{detailItem.nombre}</h2>
@@ -1593,7 +1915,6 @@ export default function App() {
                   </p>
                 </div>
 
-                {/* Discount Badge + Price (like b12.jpeg) */}
                 <div className="space-y-1">
                   {Number(detailItem.descuentoPct) > 0 && (
                     <span className="inline-block px-3 py-1 rounded-full bg-[#FDE047] text-gray-900 text-xs font-extrabold">
@@ -1612,7 +1933,6 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Required Selection Section (like ESPECIALIDAD Requerido in b12.jpeg) */}
                 <div className="pt-3 border-t border-gray-100 space-y-3">
                   <div className="flex items-center justify-between">
                     <div>
@@ -1705,7 +2025,6 @@ export default function App() {
                   </div>
                 </div>
 
-                {/* Optional note */}
                 <div className="pt-2">
                   <label className="block text-xs font-bold text-gray-700 mb-1.5">
                     Notas para cocina (opcional)
@@ -1721,7 +2040,6 @@ export default function App() {
               </div>
             </div>
 
-            {/* Fixed Bottom Action Bar (like b12.jpeg: Tu producto + price, - 1 + and Agregar) */}
             <div className="border-t border-gray-200 bg-white px-5 py-4 space-y-3">
               <div className="flex items-end justify-between">
                 <span className="text-base font-extrabold text-gray-900">Tu producto</span>
@@ -1769,33 +2087,58 @@ export default function App() {
         </div>
       )}
 
-      {/* ==================== CHECKOUT MODAL ==================== */}
+      {/* CHECKOUT MODAL */}
       {showCheckout && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto shadow-2xl">
-            <div className="sticky top-0 bg-white border-b border-gray-100 px-5 py-4 flex items-center justify-between">
+        <div
+          onClick={() => setShowCheckout(false)}
+          className="fixed inset-0 z-50 bg-black/55 flex items-end sm:items-center justify-center p-0 sm:p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl max-h-[92vh] overflow-y-auto shadow-2xl"
+          >
+            <div className="sticky top-0 bg-white border-b border-gray-100 px-5 py-4 flex items-center justify-between z-10">
               <div>
                 <h3 className="font-extrabold text-gray-900 text-base">Tu pedido en Arte y Pizza</h3>
                 <p className="text-xs text-gray-500">
                   Llega directo a nuestra caja para validación rápida.
                 </p>
               </div>
-              <button
-                onClick={() => setShowCheckout(false)}
-                className="p-2 rounded-full hover:bg-gray-100 text-gray-500"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div className="flex items-center gap-1.5">
+                {cart.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCart([]);
+                      setShowCheckout(false);
+                      showToast('Pedido vaciado');
+                    }}
+                    className="px-2.5 py-1.5 rounded-full bg-red-50 hover:bg-red-100 text-red-700 text-[11px] font-bold flex items-center gap-1"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Vaciar
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowCheckout(false)}
+                  className="p-2 rounded-full hover:bg-gray-100 text-gray-500"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
             <form onSubmit={handleEnviarPedidoAhora} className="p-5 space-y-4">
-              {/* Cart items with +/- */}
               <div className="bg-gray-50 rounded-2xl p-3.5 border border-gray-200 space-y-2.5">
                 {cart.map((it) => (
-                  <div key={it.key} className="flex items-center justify-between gap-2 text-xs">
+                  <div key={it.key} className="flex items-center justify-between gap-2.5 text-xs">
+                    <div className="w-11 h-11 rounded-xl overflow-hidden bg-white border border-gray-200 shrink-0">
+                      <ProductImage src={it.imagen} alt={it.nombre} className="w-full h-full" />
+                    </div>
                     <div className="min-w-0 flex-1">
                       <div className="font-bold text-gray-900 truncate">{it.nombre}</div>
-                      <div className="text-[11px] text-gray-500">
+                      <div className="text-[11px] text-gray-500 truncate">
                         {it.tamano}
                         {it.nota ? ` · ${it.nota}` : ''}
                       </div>
@@ -1820,12 +2163,19 @@ export default function App() {
                           <Plus className="w-3 h-3" />
                         </button>
                       </div>
-                      <span className="font-extrabold text-gray-900 w-16 text-right">
+                      <span className="font-extrabold text-gray-900 w-14 text-right">
                         {formatL(it.precio * it.cantidad)}
                       </span>
                     </div>
                   </div>
                 ))}
+
+                {ahorroTotal > 0 && (
+                  <div className="px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-extrabold flex items-center justify-between">
+                    <span>¡Ahorras con nuestras promociones!</span>
+                    <span>-{formatL(ahorroTotal)}</span>
+                  </div>
+                )}
 
                 <div className="pt-2 mt-2 border-t border-gray-200 space-y-1 text-xs">
                   <div className="flex justify-between text-gray-500">
@@ -1849,6 +2199,38 @@ export default function App() {
                   {formError}
                 </div>
               )}
+
+              <div>
+                <label className="block text-xs font-bold text-gray-700 mb-1.5">
+                  ¿Cómo deseas recibir tu pedido?
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setModalidadEntrega('domicilio')}
+                    className={`py-2.5 px-3 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition ${
+                      modalidadEntrega === 'domicilio'
+                        ? 'bg-[#1B4332] text-white border-[#1B4332]'
+                        : 'bg-white text-gray-700 border-gray-300'
+                    }`}
+                  >
+                    <Truck className="w-4 h-4" />
+                    Envío a domicilio
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setModalidadEntrega('recoger')}
+                    className={`py-2.5 px-3 rounded-xl text-xs font-bold border flex items-center justify-center gap-1.5 transition ${
+                      modalidadEntrega === 'recoger'
+                        ? 'bg-[#1B4332] text-white border-[#1B4332]'
+                        : 'bg-white text-gray-700 border-gray-300'
+                    }`}
+                  >
+                    <Store className="w-4 h-4" />
+                    Recoger en local
+                  </button>
+                </div>
+              </div>
 
               <div className="space-y-3">
                 <div>
@@ -1894,19 +2276,26 @@ export default function App() {
                   </div>
                 </div>
 
-                <div>
-                  <label className="text-xs font-bold text-gray-700 flex items-center gap-1.5 mb-1">
-                    <MapPin className="w-3.5 h-3.5 text-gray-400" />
-                    Dirección exacta de entrega *
-                  </label>
-                  <input
-                    type="text"
-                    value={direccion}
-                    onChange={(e) => setDireccion(e.target.value)}
-                    placeholder="Colonia, calle, casa o referencia"
-                    className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-300"
-                  />
-                </div>
+                {modalidadEntrega === 'domicilio' ? (
+                  <div>
+                    <label className="text-xs font-bold text-gray-700 flex items-center gap-1.5 mb-1">
+                      <MapPin className="w-3.5 h-3.5 text-gray-400" />
+                      Dirección exacta de entrega *
+                    </label>
+                    <input
+                      type="text"
+                      value={direccion}
+                      onChange={(e) => setDireccion(e.target.value)}
+                      placeholder="Colonia, calle, casa o referencia"
+                      className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-300"
+                    />
+                  </div>
+                ) : (
+                  <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+                    <strong>Recolección en local:</strong> Te avisaremos en tu seguimiento en vivo en
+                    cuanto tus pizzas salgan del horno.
+                  </div>
+                )}
 
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1.5">
@@ -1948,14 +2337,14 @@ export default function App() {
 
                 <div>
                   <label className="block text-xs font-bold text-gray-700 mb-1">
-                    Indicaciones de entrega (opcional)
+                    Indicaciones adicionales (opcional)
                   </label>
                   <input
                     type="text"
                     value={notas}
                     onChange={(e) => setNotas(e.target.value)}
                     placeholder="Ej. Llamar al llegar al portón"
-                    className="w-full px-3.5 py-2 text-sm rounded-xl border border-gray-300"
+                    className="w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-300"
                   />
                 </div>
               </div>
@@ -1972,10 +2361,89 @@ export default function App() {
         </div>
       )}
 
-      {/* ==================== CONNECTION MODAL ==================== */}
+      {/* CONFIRMATION MODAL */}
+      {confirmedOrder && (
+        <div
+          onClick={() => {
+            setConfirmedOrder(null);
+            setView('mis_pedidos');
+          }}
+          className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl text-center space-y-4"
+          >
+            <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-9 h-9" />
+            </div>
+            <div>
+              <h3 className="text-xl font-extrabold text-gray-900">
+                ¡Pedido {confirmedOrder.id} enviado!
+              </h3>
+              <p className="text-xs text-gray-500 mt-1">
+                Ya llegó a nuestra caja en Arte y Pizza. En un momento comenzamos a prepararlo.
+              </p>
+            </div>
+
+            <div className="bg-gray-50 rounded-2xl p-3.5 border border-gray-200 text-xs text-left space-y-1">
+              <div className="flex justify-between">
+                <span className="text-gray-500">Cliente:</span>
+                <span className="font-bold text-gray-900">{confirmedOrder.cliente}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Modalidad:</span>
+                <span className="font-bold text-gray-900">
+                  {confirmedOrder.modalidadEntrega === 'recoger'
+                    ? 'Recoger en local'
+                    : confirmedOrder.esProgramado
+                    ? `Programado (${confirmedOrder.fechaProgramada})`
+                    : 'Envío a domicilio'}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-500">Total (con ISV):</span>
+                <span className="font-extrabold text-[#1B4332]">
+                  {formatL2(confirmedOrder.total)}
+                </span>
+              </div>
+            </div>
+
+            <div className="space-y-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmedOrder(null);
+                  setView('mis_pedidos');
+                }}
+                className="w-full py-3 rounded-full bg-[#1B4332] hover:bg-[#143326] text-white font-extrabold text-sm transition"
+              >
+                Ver seguimiento en vivo
+              </button>
+              <a
+                href={buildWhatsappUrl(confirmedOrder)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full py-3 rounded-full bg-[#25D366] hover:bg-[#1ebe5d] text-white font-extrabold text-sm flex items-center justify-center gap-2 transition"
+              >
+                <MessageCircle className="w-4 h-4" />
+                Enviar comprobante por WhatsApp
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* CONNECTION MODAL */}
       {showConfig && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl p-5 shadow-2xl space-y-4">
+        <div
+          onClick={() => setShowConfig(false)}
+          className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white w-full max-w-md rounded-2xl p-5 shadow-2xl space-y-4"
+          >
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-gray-900 text-base flex items-center gap-2">
                 {fbUrl && syncOk ? (
@@ -1993,8 +2461,8 @@ export default function App() {
               </button>
             </div>
             <p className="text-xs text-gray-600">
-              Si entraste escaneando el código QR del sistema, esto ya está conectado
-              automáticamente.
+              Esta aplicación arranca conectada en vivo automáticamente con la base de datos oficial
+              de Arte y Pizza.
             </p>
             <div>
               <label className="block text-xs font-bold text-gray-700 mb-1">
@@ -2004,7 +2472,7 @@ export default function App() {
                 type="url"
                 value={tempFbUrl}
                 onChange={(e) => setTempFbUrl(e.target.value)}
-                placeholder="https://arte-y-pizza-xxxxx-default-rtdb.firebaseio.com"
+                placeholder={DEFAULT_FIREBASE_URL}
                 className="w-full px-3 py-2 text-xs rounded-xl border border-gray-300"
               />
             </div>
